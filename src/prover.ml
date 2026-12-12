@@ -309,14 +309,10 @@ let add_var sq ?(user = false) ((name, _) as v) =
 let add_if_new_var sq ?(user = false) ((name, _) as v) =
   if List.mem_assoc name sq.vars then sq else add_var sq ~user v
 
-let replace_hyp ?(clear_abbrev = false) sq name t =
+let replace_hyp sq name t =
   { sq with
     hyps = List.map
-        (fun h ->
-          if h.id = name then
-            { h with term = t ;
-                     abbrev = if clear_abbrev then None else h.abbrev }
-          else h)
+        (fun h -> if h.id = name then { h with term = t } else h)
         sq.hyps }
 
 let nominal_vars_of_sequent sq =
@@ -415,16 +411,16 @@ let rename_described sq ~hints ~base vars
             :: List.remove_assoc tag groups)
           [] renames
       in
-      let rewrite_metaterm mt =
+      let rename_in_metaterm mt =
         List.fold_left
           (fun mt (tag, alist) -> replace_metaterm_vars ~tag alist mt)
           mt tag_groups
       in
       Result.ok
         ({ sq with
-          goal = rewrite_metaterm sq.goal ;
+          goal = rename_in_metaterm sq.goal ;
           hyps = List.map
-              (fun h -> { h with term = rewrite_metaterm h.term })
+              (fun h -> { h with term = rename_in_metaterm h.term })
               sq.hyps ;
           vars = List.map
               (fun (name, term) ->
@@ -945,72 +941,60 @@ let rewrite sq ?hint dir eq_clr occs target : (sequent, string) result =
         Result.error "Cannot rewrite with reflexive equality"
     | Some pair -> Result.ok pair
   in
+  let no_occ_msg where =
+    let src = Printf.sprintf "%s (from %s)" (term_to_string lhs) eq_name in
+    match where with
+    | None -> Printf.sprintf "No occurrences of %s found" src
+    | Some w -> Printf.sprintf "No occurrences of %s found in %s" src w
+  in
+  let rewrite_hyps_in_place ~occs pred hyps =
+    let rec loop total acc = function
+      | [] -> Result.ok (List.rev acc, total)
+      | h :: rest ->
+          if not (pred h.id) then
+            loop total (h :: acc) rest
+          else
+            let* mt', n = Tactics.rewrite_metaterm ~occs lhs rhs h.term in
+            let h =
+              if n > 0 then { h with term = mt' ; abbrev = None } else h
+            in
+            loop (total + n) (h :: acc) rest
+    in
+    loop 0 [] hyps
+  in
   let* sq' = match target with
     | Rewrite_goal ->
         let* goal', n = Tactics.rewrite_metaterm ~occs lhs rhs sq.goal in
-        if n = 0 then
-          Result.error
-            (Printf.sprintf "No occurrences of %s found in goal"
-               (term_to_string lhs))
-        else
-          Result.ok { sq with goal = goal' }
+        if n = 0 then Result.error (no_occ_msg (Some "goal"))
+        else Result.ok { sq with goal = goal' }
     | Rewrite_hyps [h] when has_hint ->
-        let mt = Option.get (get_hyp sq h) in
+        let* mt = match get_hyp sq h with
+          | Some mt -> Result.ok mt
+          | None -> Result.error (Printf.sprintf "Unknown hypothesis %s" h)
+        in
         let* mt', n = Tactics.rewrite_metaterm ~occs lhs rhs mt in
-        if n = 0 then
-          Result.error
-            (Printf.sprintf "No occurrences of %s found in %s"
-               (term_to_string lhs) h)
-        else
-          Result.ok (add_hyp_with_hint sq (alt_for_subgoal ?hint 0) mt')
+        if n = 0 then Result.error (no_occ_msg (Some h))
+        else Result.ok (add_hyp_with_hint sq (alt_for_subgoal ?hint 0) mt')
     | Rewrite_hyps hs ->
-        let rec step sq total = function
-          | [] -> Result.ok (sq, total)
-          | h :: rest ->
-              let mt = Option.get (get_hyp sq h) in
-              let* mt', n = Tactics.rewrite_metaterm ~occs lhs rhs mt in
-              let sq =
-                if n > 0 then replace_hyp ~clear_abbrev:true sq h mt' else sq
-              in
-              step sq (total + n) rest
+        let* hyps', total =
+          rewrite_hyps_in_place ~occs (fun id -> List.mem id hs) sq.hyps
         in
-        let* sq', total = step sq 0 hs in
         if total = 0 then
-          let msg = match hs with
-            | [h] ->
-                Printf.sprintf "No occurrences of %s found in %s"
-                  (term_to_string lhs) h
-            | _ ->
-                Printf.sprintf
-                  "No occurrences of %s found in target hypotheses"
-                  (term_to_string lhs)
+          let where = match hs with
+            | [h] -> Some h
+            | _ -> Some "target hypotheses"
           in
-          Result.error msg
+          Result.error (no_occ_msg where)
         else
-          Result.ok sq'
+          Result.ok { sq with hyps = hyps' }
     | Rewrite_all ->
-        let rec step_hyps total acc = function
-          | [] -> Result.ok (List.rev acc, total)
-          | h :: rest ->
-              if h.id = eq_name then
-                step_hyps total (h :: acc) rest
-              else
-                let* mt', n =
-                  Tactics.rewrite_metaterm ~occs:[] lhs rhs h.term
-                in
-                let h =
-                  if n > 0 then { h with term = mt' ; abbrev = None } else h
-                in
-                step_hyps (total + n) (h :: acc) rest
+        let* hyps', htotal =
+          rewrite_hyps_in_place ~occs:[] (fun id -> id <> eq_name) sq.hyps
         in
-        let* hyps', htotal = step_hyps 0 [] sq.hyps in
         let* goal', gtotal =
           Tactics.rewrite_metaterm ~occs:[] lhs rhs sq.goal
         in
-        if htotal + gtotal = 0 then
-          Result.error
-            (Printf.sprintf "No occurrences of %s found"
-               (term_to_string lhs))
+        if htotal + gtotal = 0 then Result.error (no_occ_msg None)
         else
           let goal = if gtotal > 0 then goal' else sq.goal in
           Result.ok { sq with hyps = hyps' ; goal }

@@ -2103,7 +2103,7 @@ let tests =
              "H3 abbrev cleared" None h3'.abbrev ;
            (* Failure on *H leaves H intact *)
            Alcotest.check_raises "missing eq leaves *H intact"
-             (Failure "No occurrences of t1 found in goal")
+             (Failure "No occurrences of t1 (from H4) found in goal")
              (fun () ->
                 add_hyp (freshen "t1 = t2") ;
                 rewrite (remove "H4")) ;
@@ -2163,6 +2163,25 @@ let tests =
            assert_pprint_equal "foo (T U) *" (get_hyp "Hr")
         ) ;
 
+      test_case "Rewrite drops vacuous nabla binders"
+        (fun () ->
+           setup_prover ()
+             ~goal:"forall (F G : i -> i), \
+                    (nabla (x : i) (y : i), F x = G x) -> iabs F = iabs G" ;
+           assert_proof begin fun () ->
+             intros no_hints ;
+             rewrite (keep "H1") ;
+             search ()
+           end ;
+           setup_prover ()
+             ~goal:"forall C D, (nabla (x : i), C = D) -> rel1 C C -> rel1 D D" ;
+           assert_proof begin fun () ->
+             intros no_hints ;
+             rewrite ~target:(Rewrite_hyps ["H2"]) (keep "H1") ;
+             search ()
+           end
+        ) ;
+
       test_case "Rewrite error cases"
         (fun () ->
            setup_prover ()
@@ -2204,18 +2223,18 @@ let tests =
                   ~target:(Rewrite_hyps ["H3"; "H4"]) (keep "H1")) ;
            check "Type instantiations are not supported in rewrite"
              (fun () -> rewrite (Keep ("H1", [Some ity]))) ;
-           check "No occurrences of T U found in H3"
+           check "No occurrences of T U (from H1) found in H3"
              (fun () -> rewrite ~target:(Rewrite_hyps ["H3"]) (keep "H1")) ;
-           check "No occurrences of T U found in target hypotheses"
+           check "No occurrences of T U (from H1) found in target hypotheses"
              (fun () ->
                 rewrite ~target:(Rewrite_hyps ["H3"; "H4"]) (keep "H1")) ;
            check "Occurrence 3 out of range (found 2)"
              (fun () -> rewrite ~occs:[3] (keep "H1")) ;
            setup_prover () ~goal:"forall X, X = t1 -> foo t2" ;
            intros no_hints ;
-           check "No occurrences of X found in goal"
+           check "No occurrences of X (from H1) found in goal"
              (fun () -> rewrite (keep "H1")) ;
-           check "No occurrences of X found"
+           check "No occurrences of X (from H1) found"
              (fun () -> rewrite ~target:Rewrite_all (keep "H1"))
         ) ;
 

@@ -1549,8 +1549,7 @@ let permute_nominals perm term =
 
 (* Rewriting *)
 
-(* Preserve Ptr references on untouched free variables by returning [t]
-   rather than [observe t]. *)
+(* Preserve Ptr references (see Term.shift_db). *)
 let abstract_const id ty t =
   let rec aux depth t =
     let t = hnorm t in
@@ -1578,8 +1577,18 @@ let extract_rewrite_eq dir mt =
   match normalize mt with
   | Eq (s, t) -> Some (orient s t)
   | Binding (Nabla, tids, Eq (s, t)) ->
+      (* Drop vacuous nabla binders occurring in neither side symmetrically
+         so they do not wrap both sides in uncontractible constant lambdas. *)
+      let used_consts = find_vars Constant [s; t] in
+      let used_tids =
+        List.filter
+          (fun (id, ty) ->
+            List.exists (fun v -> v.name = id && eq_ty v.ty ty) used_consts)
+          tids
+      in
       let abstract_nabla u =
-        List.fold_right (fun (id, ty) acc -> abstract_const id ty acc) tids u
+        List.fold_right (fun (id, ty) acc -> abstract_const id ty acc)
+          used_tids u
       in
       Some (orient (abstract_nabla s) (abstract_nabla t))
   | _ -> None
@@ -1604,12 +1613,6 @@ let rewrite_metaterm ?(occs=[]) lhs rhs target =
   let occ = ref 0 in
   let replaced = ref 0 in
   let safe_target = normalize_binders ~used:(get_used [lhs; rhs]) target in
-  let rec map_lr f = function
-    | [] -> []
-    | x :: xs ->
-        let y = f x in
-        y :: map_lr f xs
-  in
   let rec rewrite_term t =
     let t = hnorm t in
     if eq_eta t lhs then begin
@@ -1632,16 +1635,16 @@ let rewrite_metaterm ?(occs=[]) lhs rhs target =
               incr occ ;
               if accept !occ then begin
                 incr replaced ;
-                let rest_args' = map_lr rewrite_term rest_args in
+                let rest_args' = List.map rewrite_term rest_args in
                 hnorm (app rhs rest_args')
               end else begin
                 let h' = rewrite_term h in
-                let args' = map_lr rewrite_term args in
+                let args' = List.map rewrite_term args in
                 hnorm (app h' args')
               end
           | None ->
               let h' = rewrite_term h in
-              let args' = map_lr rewrite_term args in
+              let args' = List.map rewrite_term args in
               hnorm (app h' args')
           end
       | Susp _ | Ptr _ ->
@@ -1649,11 +1652,7 @@ let rewrite_metaterm ?(occs=[]) lhs rhs target =
   in
   (* Traverse strictly left-to-right so occurrence numbers match print order. *)
   let rewrite_obj obj =
-    let context =
-      Context.context_to_list obj.context
-      |> map_lr rewrite_term
-      |> List.fold_left (fun cx e -> Context.add e cx) Context.empty
-    in
+    let context = Context.map rewrite_term obj.context in
     let mode = match obj.mode with
       | Async -> Async
       | Sync focus -> Sync (rewrite_term focus)

@@ -115,7 +115,7 @@ function makeParser(
         return "variableName";
       }
 
-      if (stream.match(/^(=>|<=|:-|:=|\|-|->|\\\/|\/\\|::)/)) {
+      if (stream.match(/^(=>|<=|:-|:=|\|-|->|<-|\\\/|\/\\|::)/)) {
         return "operator";
       }
       if (stream.match(/^[\\&*@#+-]+/)) return "operator";

@@ -61,7 +61,7 @@
   "All reserved Abella and Lambda Prolog keywords.")
 
 (defconst abella-operator-keywords
-  '("=>" "|-" "<=" "->" ":=" ":-" "::" "/\\" "\\/" "&"
+  '("=>" "|-" "<=" "->" "<-" ":=" ":-" "::" "/\\" "\\/" "&"
     "[" "]" "{" "}" "=" ":" ";" "," "." "\\")
   "Abella operators and structural punctuation.")
 

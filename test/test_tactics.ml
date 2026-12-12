@@ -1816,6 +1816,13 @@ let rewrite_tests = [
         (fun () ->
            let eq_mt = freshen "(T : i -> i) t1 = T t2" in
            let nabla_mt = freshen "nabla (x : i), (A : i -> i) x = B x" in
+           let nabla_unused =
+             freshen "nabla (x : i) (y : i), (A : i -> i) x = B x"
+           in
+           let nabla_all_unused = freshen "nabla (x : i), t1 = t2" in
+           let nabla_one_sided =
+             freshen "nabla (x : i), (A : i -> i) x = t1"
+           in
            let non_eq_mt = freshen "forall x, x = t1" in
            begin match extract_rewrite_eq Types.Left_to_right eq_mt with
            | Some (lhs, rhs) ->
@@ -1828,6 +1835,28 @@ let rewrite_tests = [
                assert_term_pprint_equal "B" lhs ;
                assert_term_pprint_equal "A" rhs
            | None -> Alcotest.fail "expected nabla Eq"
+           end ;
+           begin match extract_rewrite_eq Types.Left_to_right nabla_unused with
+           | Some (lhs, rhs) ->
+               assert_term_pprint_equal "A" lhs ;
+               assert_term_pprint_equal "B" rhs
+           | None -> Alcotest.fail "expected nabla Eq with vacuous y dropped"
+           end ;
+           begin match
+             extract_rewrite_eq Types.Left_to_right nabla_all_unused
+           with
+           | Some (lhs, rhs) ->
+               assert_term_pprint_equal "t1" lhs ;
+               assert_term_pprint_equal "t2" rhs
+           | None -> Alcotest.fail "expected Eq with all vacuous dropped"
+           end ;
+           begin match
+             extract_rewrite_eq Types.Left_to_right nabla_one_sided
+           with
+           | Some (lhs, rhs) ->
+               assert_term_pprint_equal "A" lhs ;
+               assert_term_pprint_equal "x1\\t1" rhs
+           | None -> Alcotest.fail "expected one-sided nabla kept on both"
            end ;
            Alcotest.check Alcotest.bool "forall is not extractable" true
              (Option.is_none

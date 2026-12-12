@@ -25,7 +25,7 @@ function keywordRex(words: readonly string[]): RegExp {
   return new RegExp(`\\b(${alternatives.join("|")})(?!\\w)`, "g");
 }
 
-const opRex = /(:[:=-]?|=(?:>)?|\|-|->|\\\/?|\/\\|\{|\}|;|\.)/g;
+const opRex = /(:[:=-]?|=(?:>)?|\|-|->|<-|\\\/?|\/\\|\{|\}|;|\.)/g;
 const typeRex = /\b(olist|prop|o)\b/g;
 const termRex = keywordRex([
   ...abellaKeywords.term,
