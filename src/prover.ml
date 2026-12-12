@@ -309,10 +309,14 @@ let add_var sq ?(user = false) ((name, _) as v) =
 let add_if_new_var sq ?(user = false) ((name, _) as v) =
   if List.mem_assoc name sq.vars then sq else add_var sq ~user v
 
-let replace_hyp sq name t =
+let replace_hyp ?(clear_abbrev = false) sq name t =
   { sq with
     hyps = List.map
-        (fun h -> if h.id = name then { h with term = t } else h)
+        (fun h ->
+          if h.id = name then
+            { h with term = t ;
+                     abbrev = if clear_abbrev then None else h.abbrev }
+          else h)
         sq.hyps }
 
 let nominal_vars_of_sequent sq =
@@ -881,6 +885,143 @@ let permute sq ids form : (sequent, string) result =
                  (match form with
                   | None -> { sq with goal = result }
                   | Some hyp -> replace_hyp sq hyp result)))
+
+let rewrite sq ?hint dir eq_clr occs target : (sequent, string) result =
+  warn_clearable sq eq_clr ;
+  (match target with
+   | Rewrite_hyps hs -> List.iter (warn_hyp_name sq) hs
+   | Rewrite_goal | Rewrite_all -> ()) ;
+  let eq_res = match eq_clr with
+    | Keep (h, []) -> Result.ok (h, false)
+    | Remove (h, []) -> Result.ok (h, true)
+    | Keep (_, _ :: _) | Remove (_, _ :: _) ->
+        Result.error "Type instantiations are not supported in rewrite"
+  in
+  let* eq_name, remove_eq = eq_res in
+  let* eq_mt = match get_hyp sq eq_name with
+    | Some mt -> Result.ok mt
+    | None -> Result.error (Printf.sprintf "Unknown hypothesis %s" eq_name)
+  in
+  let* () =
+    if List.exists (fun n -> n < 1) occs then
+      Result.error "Occurrence numbers must be positive"
+    else
+      Result.ok ()
+  in
+  let* () = match occs, target with
+    | _ :: _, (Rewrite_all | Rewrite_hyps (_ :: _ :: _)) ->
+        Result.error "Occurrence selection (@) requires a single target"
+    | _ -> Result.ok ()
+  in
+  let has_hint = match hint with
+    | None | Some [] -> false
+    | Some _ -> true
+  in
+  let* () = match has_hint, target with
+    | true, Rewrite_hyps [_] | false, _ -> Result.ok ()
+    | true, _ ->
+        Result.error
+          "Naming hint is only supported when rewriting a single hypothesis"
+  in
+  let* () = match target with
+    | Rewrite_hyps hs ->
+        if not (List.is_unique hs) then
+          Result.error "Duplicate target hypothesis in rewrite"
+        else if List.mem eq_name hs then
+          Result.error
+            (Printf.sprintf "Cannot rewrite hypothesis %s using itself"
+               eq_name)
+        else
+          (match List.find_opt (fun h -> not (is_hyp sq h)) hs with
+           | Some h -> Result.error (Printf.sprintf "Unknown hypothesis %s" h)
+           | None -> Result.ok ())
+    | Rewrite_goal | Rewrite_all -> Result.ok ()
+  in
+  let* lhs, rhs = match Tactics.extract_rewrite_eq dir eq_mt with
+    | None ->
+        Result.error
+          (Printf.sprintf "Hypothesis %s is not an equality" eq_name)
+    | Some (lhs, rhs) when Term.eq_eta lhs rhs ->
+        Result.error "Cannot rewrite with reflexive equality"
+    | Some pair -> Result.ok pair
+  in
+  let* sq' = match target with
+    | Rewrite_goal ->
+        let* goal', n = Tactics.rewrite_metaterm ~occs lhs rhs sq.goal in
+        if n = 0 then
+          Result.error
+            (Printf.sprintf "No occurrences of %s found in goal"
+               (term_to_string lhs))
+        else
+          Result.ok { sq with goal = goal' }
+    | Rewrite_hyps [h] when has_hint ->
+        let mt = Option.get (get_hyp sq h) in
+        let* mt', n = Tactics.rewrite_metaterm ~occs lhs rhs mt in
+        if n = 0 then
+          Result.error
+            (Printf.sprintf "No occurrences of %s found in %s"
+               (term_to_string lhs) h)
+        else
+          Result.ok (add_hyp_with_hint sq (alt_for_subgoal ?hint 0) mt')
+    | Rewrite_hyps hs ->
+        let rec step sq total = function
+          | [] -> Result.ok (sq, total)
+          | h :: rest ->
+              let mt = Option.get (get_hyp sq h) in
+              let* mt', n = Tactics.rewrite_metaterm ~occs lhs rhs mt in
+              let sq =
+                if n > 0 then replace_hyp ~clear_abbrev:true sq h mt' else sq
+              in
+              step sq (total + n) rest
+        in
+        let* sq', total = step sq 0 hs in
+        if total = 0 then
+          let msg = match hs with
+            | [h] ->
+                Printf.sprintf "No occurrences of %s found in %s"
+                  (term_to_string lhs) h
+            | _ ->
+                Printf.sprintf
+                  "No occurrences of %s found in target hypotheses"
+                  (term_to_string lhs)
+          in
+          Result.error msg
+        else
+          Result.ok sq'
+    | Rewrite_all ->
+        let rec step_hyps total acc = function
+          | [] -> Result.ok (List.rev acc, total)
+          | h :: rest ->
+              if h.id = eq_name then
+                step_hyps total (h :: acc) rest
+              else
+                let* mt', n =
+                  Tactics.rewrite_metaterm ~occs:[] lhs rhs h.term
+                in
+                let h =
+                  if n > 0 then { h with term = mt' ; abbrev = None } else h
+                in
+                step_hyps (total + n) (h :: acc) rest
+        in
+        let* hyps', htotal = step_hyps 0 [] sq.hyps in
+        let* goal', gtotal =
+          Tactics.rewrite_metaterm ~occs:[] lhs rhs sq.goal
+        in
+        if htotal + gtotal = 0 then
+          Result.error
+            (Printf.sprintf "No occurrences of %s found"
+               (term_to_string lhs))
+        else
+          let goal = if gtotal > 0 then goal' else sq.goal in
+          Result.ok { sq with hyps = hyps' ; goal }
+  in
+  let sq' =
+    if remove_eq then
+      { sq' with hyps = List.filter (fun h -> h.id <> eq_name) sq'.hyps }
+    else
+      sq'
+  in
+  Result.ok (keep_active sq sq')
 
 let build_subgoals_full ?(mainline = 0) sq subs =
   let n_ob = List.length subs - mainline in

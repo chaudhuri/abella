@@ -1,6 +1,23 @@
 Changes in 2.1.1-dev from 2.1.0.2
 ---------------------------------
 
+### Additions
+
+* Added the `rewrite` tactic for using equality hypotheses (including
+  non-pattern, flex-flex, polymorphic, and `nabla`-quantified equalities)
+  as directional rewrites. The general form is
+  `[hint] rewrite [-> | <-] [*]H [@ n1 n2 ...] [(H1 H2 ... | all)]`.
+  By default, `rewrite H` replaces all non-overlapping occurrences of the
+  left-hand side of `H` with its right-hand side in the goal; `<-`
+  reverses the direction, `*H` clears `H` after rewriting, `@ n1 ...`
+  selects 1-indexed occurrences in left-to-right order, `(H1 ...)`
+  targets specific hypotheses (or adds a new hypothesis when a naming
+  hint is supplied for a single target), and `(all)` rewrites across all
+  other hypotheses and the goal. Matching is syntactic up to
+  alpha-beta-eta conversion (including curried prefixes), avoids variable
+  capture, and preserves inductive/coinductive restrictions. See
+  `examples/rewrite/` for examples.
+
 ### Bugfixes
 
 * `accum_sig` and `accumulate` now resolve the named specification

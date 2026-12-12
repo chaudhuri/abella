@@ -166,8 +166,8 @@
 
 /* Proof tactics */
 %token ABBREV ABORT APPLY ASSERT BACKCHAIN CASE CLEAR COIND COMPUTE CUT
-%token IND INST INTROS LEFT MONOTONE PERMUTE RENAME REPEAT RIGHT SATURATE
-%token SEARCH SKIP SPLIT SPLITSTAR TRY UNABBREV UNDO UNFOLD WITNESS
+%token IND INST INTROS LEFT MONOTONE PERMUTE RENAME REPEAT REWRITE RIGHT
+%token SATURATE SEARCH SKIP SPLIT SPLITSTAR TRY UNABBREV UNDO UNFOLD WITNESS
 
 /* Tactic arguments and connectors */
 %token ALL AS BY FROM KEEP ON TO WITH
@@ -181,8 +181,8 @@
 
 /* Symbols, operators, and punctuation */
 %token AMP AND AT BANG BAR BSLASH CARET CLAUSEEQ COLON COMMA CONS DEFEQ
-%token DOT EQ HASH IF IMP LBRACE LBRACK LPAREN OR OROR PLUS RARROW RBRACE
-%token RBRACK RPAREN SEMICOLON STAR TURN UNDERSCORE
+%token DOT EQ HASH IF IMP LARROW LBRACE LBRACK LPAREN OR OROR PLUS RARROW
+%token RBRACE RBRACK RPAREN SEMICOLON STAR TURN UNDERSCORE
 
 %token <int> NUM
 %token <string> STRINGID QSTRING CLAUSENAME BULLET PLUSES STARS
@@ -312,6 +312,7 @@ id:
   | PERMUTE       { "permute" }
   | RENAME        { "rename" }
   | REPEAT        { "repeat" }
+  | REWRITE       { "rewrite" }
   | RIGHT         { "right" }
   | SATURATE      { "saturate" }
   | SEARCH        { "search" }
@@ -685,6 +686,20 @@ atomic_tactic:
       Types.Rename(f, t) }
   | PERMUTE; p=perm; h=option(hyp)
     { Types.Permute(p, h) }
+  | ht=hhint; REWRITE; dir=rewrite_dir; eq=clearable;
+    occs=loption(AT; ns=num_list { ns });
+    tgt=rewrite_target
+    { Types.Rewrite (dir, eq, occs, tgt, ht) }
+
+rewrite_dir:
+  | RARROW { Types.Left_to_right }
+  | LARROW { Types.Right_to_left }
+  |        { Types.Left_to_right }
+
+rewrite_target:
+  |                             { Types.Rewrite_goal }
+  | LPAREN; ALL; RPAREN         { Types.Rewrite_all }
+  | LPAREN; hs=hyp_list; RPAREN { Types.Rewrite_hyps hs }
 
 %inline
 hhint:

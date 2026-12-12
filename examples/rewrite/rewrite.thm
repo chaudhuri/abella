@@ -1,0 +1,148 @@
+%% Illustrating lightweight rewriting with suspended equalities (`rewrite`)
+
+Kind tm type.
+Type c    tm.
+Type wrap tm -> tm.
+Type abs  (tm -> tm) -> tm.
+Type app  tm -> tm -> tm.
+
+Type f          tm -> tm -> prop.
+Type poly       A -> prop.
+Type conclusion prop.
+
+%% -------------------------------------------------------------------------
+%% 1. Issue #131: Flex-flex congruence without ad-hoc assert/backchain
+%% -------------------------------------------------------------------------
+
+Theorem issue131_foo : forall (T : tm -> tm) U V,
+  T U = T V -> wrap (T U) = wrap (T V).
+intros Heq.
+rewrite Heq.
+search.
+
+%% -------------------------------------------------------------------------
+%% 2. Issue #11: Backward rewriting in a hypothesis, avoiding capture
+%% -------------------------------------------------------------------------
+
+Theorem issue11_kyagrd : forall (P1 P2 : tm -> tm -> tm) X Y,
+  (forall A B, f (P1 A B) (P1 A B) -> conclusion) ->
+  f (P1 X Y) (P2 X Y) -> P1 X Y = P2 X Y -> conclusion.
+intros H1 H2 H3.
+rewrite <- H3 (H2).
+apply H1 to H2.
+search.
+
+%% -------------------------------------------------------------------------
+%% 3. Issue #131 comment 2: Nabla-quantified equalities and curried prefixes
+%% -------------------------------------------------------------------------
+
+Theorem issue131_abs_nabla : forall (A B : tm -> tm),
+  (nabla x, A x = B x) -> abs A = abs B.
+intros Heq.
+rewrite Heq.
+search.
+
+Theorem issue131_app_left : forall A B C,
+  A = B -> app A C = app B C.
+intros Heq.
+rewrite Heq.
+search.
+
+Theorem issue131_app_right : forall A B C,
+  A = B -> app C A = app C B.
+intros Heq.
+rewrite Heq.
+search.
+
+Theorem issue131_curried_prefix : forall (X X1 : tm -> tm -> tm) U1 U,
+  (nabla x, X U1 x = X1 U1 x) -> X U1 U = X1 U1 U.
+intros Heq.
+rewrite Heq.
+search.
+
+Theorem issue131_flex_arg : forall (A B : tm) (T : tm -> tm),
+  A = B -> T A = T B.
+intros Heq.
+rewrite Heq.
+search.
+
+%% -------------------------------------------------------------------------
+%% 4. Selective occurrences (`@`), clearing (`*H`), hints, and `(all)`
+%% -------------------------------------------------------------------------
+
+Theorem rewrite_at_occ : forall (T : tm -> tm) U V,
+  T U = T V -> app (T U) (T U) = app (T U) (T V).
+intros Heq.
+rewrite Heq @ 2.
+search.
+
+Theorem rewrite_hint_and_clear : forall (T : tm -> tm) U V,
+  T U = T V -> f (T U) (T V) -> f (T V) (T U).
+intros Heq Hrel.
+Hrel' : rewrite Heq (Hrel).
+rewrite <- *Heq @ 2 (Hrel').
+search.
+
+Theorem rewrite_in_all : forall (T : tm -> tm) U V,
+  T U = T V -> f (T U) (T U) -> f (T U) c ->
+  f (T U) (T V) /\ f (T V) (T V) /\ f (T V) c.
+intros Heq H1 H2.
+rewrite Heq (all).
+split.
+- search.
+- search.
+- search.
+
+%% -------------------------------------------------------------------------
+%% 5. Polymorphic / generic-typed suspended equalities
+%% -------------------------------------------------------------------------
+
+Theorem poly_cong [A] : forall (T : A -> A) U V,
+  T U = T V -> poly (T U) -> poly (T V).
+intros Heq Hpoly.
+rewrite <- Heq.
+search.
+
+%% -------------------------------------------------------------------------
+%% 6. Preserving inductive restrictions (`@` and `*`)
+%% -------------------------------------------------------------------------
+
+Define step_ok : tm -> prop by
+  step_ok c ;
+  step_ok (wrap X) := step_ok X.
+
+Theorem ind_preserve_at : forall (T : tm -> tm) U V,
+  step_ok (T U) -> T U = T V -> step_ok (T V).
+IH : induction on 1. intros Hstep Heq.
+rewrite Heq (Hstep).
+search.
+
+Theorem ind_preserve_star : forall (T : tm -> tm) U V,
+  step_ok (wrap (T U)) -> T U = T V -> step_ok (T V).
+IH : induction on 1. intros Hstep Heq.
+Hsub : case Hstep.
+rewrite Heq (Hsub).
+search.
+
+%% -------------------------------------------------------------------------
+%% 7. Self-referential equation (single-pass termination & bounded repeat)
+%% -------------------------------------------------------------------------
+
+Theorem self_ref_bounded : forall X,
+  X = wrap X -> f (wrap (wrap X)) c -> f X c.
+intros Heq Hrel.
+repeat 2 rewrite Heq.
+search.
+
+%% -------------------------------------------------------------------------
+%% 8. Capture avoidance under `forall` and `nabla`
+%% -------------------------------------------------------------------------
+
+Theorem capture_avoiding : forall (T : tm -> tm) U,
+  T U = c ->
+  (forall c, f c (T U)) ->
+  (forall x, f x c) /\ (nabla c, f c (T U)).
+intros Heq Hall.
+split.
+- intros !x. rewrite Heq (Hall). backchain Hall.
+- rewrite Heq. rewrite Heq (Hall). intros. backchain Hall.

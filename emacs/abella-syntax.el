@@ -30,7 +30,7 @@
   '("abbrev" "all" "apply" "assert" "backchain" "case" "clear"
     "coinduction" "compute" "cut" "fchain" "from" "induction"
     "inst" "intros" "keep" "left" "monotone" "on" "permute"
-    "rename" "repeat" "right" "search" "split" "split*" "to"
+    "rename" "repeat" "rewrite" "right" "search" "split" "split*" "to"
     "try" "unabbrev" "unfold" "with" "witness")
   "Abella proof commands.")
 

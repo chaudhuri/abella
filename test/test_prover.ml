@@ -212,6 +212,10 @@ let unfold clause_sel sol_sel =
 let permute_nominals ids form =
   run_updated (fun sq ->
       or_fail (Prover.permute sq ids form))
+let rewrite ?hint ?(dir = Left_to_right) ?(occs = [])
+    ?(target = Rewrite_goal) eq =
+  run_updated (fun sq ->
+      or_fail (Prover.rewrite sq ?hint dir eq occs target))
 let saturate ?hint ?depth lemmas =
   run_branched (fun sq ->
       or_fail
@@ -2014,6 +2018,205 @@ let tests =
                (List.mem_assoc "F" (focused ()).vars) ;
              search ()
            end
+        ) ;
+
+      test_case "Rewrite issue #131 flex-flex congruence"
+        (fun () ->
+           setup_prover ()
+             ~goal:"forall (T : i -> i) U V, T U = T V -> r1 (T U) = r1 (T V)" ;
+           assert_proof begin fun () ->
+             intros no_hints ;
+             rewrite (keep "H1") ;
+             search ()
+           end
+        ) ;
+
+      test_case "Rewrite issue #11 backward in hypothesis without capture"
+        (fun () ->
+           setup_prover ()
+             ~goal:"forall (P1 P2 : i -> i -> i) X Y, \
+                    (forall A B, rel1 (P1 A B) (P1 A B) -> foo X) -> \
+                    rel1 (P1 X Y) (P2 X Y) -> P1 X Y = P2 X Y -> foo X" ;
+           assert_proof begin fun () ->
+             intros no_hints ;
+             rewrite ~dir:Right_to_left ~target:(Rewrite_hyps ["H2"])
+               (keep "H3") ;
+             Alcotest.check Alcotest.string "H1 untouched"
+               "forall A B, rel1 (P1 A B) (P1 A B) -> foo X"
+               (metaterm_to_string (get_hyp "H1")) ;
+             apply (keep "H1") [keep "H2"] [] ;
+             search ()
+           end
+        ) ;
+
+      test_case "Rewrite issue #131 comment 2 nabla and curried prefix"
+        (fun () ->
+           setup_prover ()
+             ~goal:"forall (A B : i -> i), \
+                    (nabla x, A x = B x) -> iabs A = iabs B" ;
+           assert_proof begin fun () ->
+             intros no_hints ;
+             rewrite (keep "H1") ;
+             search ()
+           end ;
+           setup_prover ()
+             ~goal:"forall (X X1 : i -> i -> i) U1 U, \
+                    (nabla x, X U1 x = X1 U1 x) -> X U1 U = X1 U1 U" ;
+           assert_proof begin fun () ->
+             intros no_hints ;
+             rewrite (keep "H1") ;
+             search ()
+           end
+        ) ;
+
+      test_case "Rewrite clear (*H), naming hint, in *, and abbrev"
+        (fun () ->
+           setup_prover ()
+             ~goal:"forall X Y, X = Y -> rel1 X Y -> rel1 X X -> rel2 X Y" ;
+           intros no_hints ;
+           abbrev (Term.Iset.singleton "H2") "my_rel" ;
+           abbrev (Term.Iset.singleton "H3") "other_rel" ;
+           rewrite ~hint:(Option.get (hyp_hint "H2'"))
+             ~target:(Rewrite_hyps ["H2"]) (keep "H1") ;
+           Alcotest.check Alcotest.bool "H2 kept" true
+             (Prover.is_hyp (focused ()) "H2") ;
+           assert_pprint_equal "rel1 Y Y" (get_hyp "H2'") ;
+           let sq = focused () in
+           let h2 = List.find (fun h -> h.id = "H2") sq.hyps in
+           let h3 = List.find (fun h -> h.id = "H3") sq.hyps in
+           Alcotest.check (Alcotest.option Alcotest.string)
+             "H2 abbrev intact" (Some "my_rel") h2.abbrev ;
+           Alcotest.check (Alcotest.option Alcotest.string)
+             "H3 abbrev intact" (Some "other_rel") h3.abbrev ;
+           rewrite ~target:Rewrite_all (remove "H1") ;
+           Alcotest.check Alcotest.bool "H1 cleared" false
+             (Prover.is_hyp (focused ()) "H1") ;
+           assert_pprint_equal "rel1 Y Y" (get_hyp "H2") ;
+           assert_pprint_equal "rel1 Y Y" (get_hyp "H3") ;
+           assert_goal "rel2 Y Y" ;
+           let sq' = focused () in
+           let h2' = List.find (fun h -> h.id = "H2") sq'.hyps in
+           let h3' = List.find (fun h -> h.id = "H3") sq'.hyps in
+           Alcotest.check (Alcotest.option Alcotest.string)
+             "H2 abbrev cleared" None h2'.abbrev ;
+           Alcotest.check (Alcotest.option Alcotest.string)
+             "H3 abbrev cleared" None h3'.abbrev ;
+           (* Failure on *H leaves H intact *)
+           Alcotest.check_raises "missing eq leaves *H intact"
+             (Failure "No occurrences of t1 found in goal")
+             (fun () ->
+                add_hyp (freshen "t1 = t2") ;
+                rewrite (remove "H4")) ;
+           Alcotest.check Alcotest.bool "H4 kept on failure" true
+             (Prover.is_hyp (focused ()) "H4")
+        ) ;
+
+      test_case "Rewrite preserves Ptr references for subsequent case"
+        (fun () ->
+           setup_prover ()
+             ~goal:"forall (T : i -> i) X, T t1 = T t2 -> X = T t1 -> X = T t2" ;
+           assert_proof begin fun () ->
+             intros no_hints ;
+             rewrite ~target:(Rewrite_hyps ["H2"]) (keep "H1") ;
+             assert_pprint_equal "X = T t2" (get_hyp "H2") ;
+             case (remove "H2") ;
+             search ()
+           end
+        ) ;
+
+      test_case "Rewrite on polymorphic generic-typed suspended equality"
+        (fun () ->
+           setup_prover () ;
+           let thm =
+             parse_metaterm
+               "forall (T : A -> A) U V, \
+                T U = T V -> poly (T U) -> poly (T V)"
+           in
+           st := Prover.start_proof (theorem (empty_sequent placeholder_goal) thm) ;
+           assert_proof begin fun () ->
+             intros no_hints ;
+             rewrite ~dir:Right_to_left (keep "H1") ;
+             search ()
+           end
+        ) ;
+
+      test_case "Rewrite preserves inductive restriction"
+        (fun () ->
+           setup_prover ()
+             ~goal:"forall (T : i -> i) U V, \
+                    foo (T U) -> T U = T V -> foo (T V)" ;
+           add_defs_for ["foo"] Types.Inductive
+             (parse_defs "foo t1 ; foo (r1 X) := foo X.") ;
+           induction [1] ;
+           intros no_hints ;
+           assert_pprint_equal "foo (T U) @" (get_hyp "H1") ;
+           rewrite ~target:(Rewrite_hyps ["H1"]) (keep "H2") ;
+           assert_pprint_equal "foo (T V) @" (get_hyp "H1") ;
+           let sq = focused () in
+           let hr = match parse_metaterm ~ctx:sq.vars "foo (T V)" with
+             | Pred (p, _) -> Pred (p, Smaller 1)
+             | _ -> assert false
+           in
+           let sq = Prover.add_hyp sq ~name:"Hr" hr in
+           install_updated sq ;
+           rewrite ~dir:Right_to_left ~target:(Rewrite_hyps ["Hr"]) (keep "H2") ;
+           assert_pprint_equal "foo (T U) *" (get_hyp "Hr")
+        ) ;
+
+      test_case "Rewrite error cases"
+        (fun () ->
+           setup_prover ()
+             ~goal:"forall (T : i -> i) U V, \
+                    T U = T V -> T U = T U -> foo U -> foo V -> \
+                    rel1 (T U) (T U)" ;
+           intros no_hints ;
+           let check msg f =
+             Alcotest.check_raises msg (Failure msg) f
+           in
+           check "Unknown hypothesis Hmissing"
+             (fun () -> rewrite (keep "Hmissing")) ;
+           check "Unknown hypothesis Hmissing"
+             (fun () -> rewrite ~target:(Rewrite_hyps ["Hmissing"]) (keep "H1")) ;
+           check "Hypothesis H3 is not an equality"
+             (fun () -> rewrite (keep "H3")) ;
+           check "Cannot rewrite with reflexive equality"
+             (fun () -> rewrite (keep "H2")) ;
+           check "Cannot rewrite hypothesis H1 using itself"
+             (fun () -> rewrite ~target:(Rewrite_hyps ["H1"]) (keep "H1")) ;
+           check "Duplicate target hypothesis in rewrite"
+             (fun () -> rewrite ~target:(Rewrite_hyps ["H3"; "H3"]) (keep "H1")) ;
+           check "Occurrence numbers must be positive"
+             (fun () -> rewrite ~occs:[0] (keep "H1")) ;
+           check "Occurrence selection (@) requires a single target"
+             (fun () -> rewrite ~occs:[1] ~target:Rewrite_all (keep "H1")) ;
+           check "Occurrence selection (@) requires a single target"
+             (fun () ->
+                rewrite ~occs:[1] ~target:(Rewrite_hyps ["H3"; "H4"])
+                  (keep "H1")) ;
+           check
+             "Naming hint is only supported when rewriting a single hypothesis"
+             (fun () ->
+                rewrite ~hint:(Option.get (hyp_hint "Hn")) (keep "H1")) ;
+           check
+             "Naming hint is only supported when rewriting a single hypothesis"
+             (fun () ->
+                rewrite ~hint:(Option.get (hyp_hint "Hn"))
+                  ~target:(Rewrite_hyps ["H3"; "H4"]) (keep "H1")) ;
+           check "Type instantiations are not supported in rewrite"
+             (fun () -> rewrite (Keep ("H1", [Some ity]))) ;
+           check "No occurrences of T U found in H3"
+             (fun () -> rewrite ~target:(Rewrite_hyps ["H3"]) (keep "H1")) ;
+           check "No occurrences of T U found in target hypotheses"
+             (fun () ->
+                rewrite ~target:(Rewrite_hyps ["H3"; "H4"]) (keep "H1")) ;
+           check "Occurrence 3 out of range (found 2)"
+             (fun () -> rewrite ~occs:[3] (keep "H1")) ;
+           setup_prover () ~goal:"forall X, X = t1 -> foo t2" ;
+           intros no_hints ;
+           check "No occurrences of X found in goal"
+             (fun () -> rewrite (keep "H1")) ;
+           check "No occurrences of X found"
+             (fun () -> rewrite ~target:Rewrite_all (keep "H1"))
         ) ;
 
     ]

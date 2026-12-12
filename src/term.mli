@@ -106,6 +106,8 @@ end
 val get_ctx_tys : tyctx -> ty list
 
 val eq : term -> term -> bool
+val eq_eta : term -> term -> bool
+val eta_contract : term -> term
 val eq_idterm : (id * term) -> (id * term) -> bool
 
 (* Binding a variable to a term or type . The *contents* of the cell

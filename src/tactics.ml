@@ -1546,3 +1546,153 @@ let permute_nominals perm term =
       in
       replace_metaterm_vars ~tag:Nominal alist term
   | _ -> [%bug] "permute_nominals: empty permutation"
+
+(* Rewriting *)
+
+(* Preserve Ptr references on untouched free variables by returning [t]
+   rather than [observe t]. *)
+let abstract_const id ty t =
+  let rec aux depth t =
+    let t = hnorm t in
+    match observe t with
+    | DB i -> if i < depth then t else db (i + 1)
+    | Var v when v.tag = Constant && v.name = id && eq_ty v.ty ty ->
+        db depth
+    | Var _ -> t
+    | App (h, args) -> app (aux depth h) (List.map (aux depth) args)
+    | Lam (idtys, body) ->
+        lambda idtys (aux (depth + List.length idtys) body)
+    | Susp _ | Ptr _ ->
+        [%bug] "abstract_const: unexpected suspension/pointer"
+  in
+  lambda [(id, ty)] (aux 1 t)
+
+let extract_rewrite_eq dir mt =
+  let orient s t =
+    let s = eta_contract s in
+    let t = eta_contract t in
+    match dir with
+    | Left_to_right -> (s, t)
+    | Right_to_left -> (t, s)
+  in
+  match normalize mt with
+  | Eq (s, t) -> Some (orient s t)
+  | Binding (Nabla, tids, Eq (s, t)) ->
+      let abstract_nabla u =
+        List.fold_right (fun (id, ty) acc -> abstract_const id ty acc) tids u
+      in
+      Some (orient (abstract_nabla s) (abstract_nabla t))
+  | _ -> None
+
+let match_app_prefix lhs h args =
+  match observe (hnorm lhs) with
+  | App (_lh, largs) ->
+      let k = List.length largs in
+      if k < List.length args then
+        let prefix = List.take k args in
+        let rest = List.drop k args in
+        if eq_eta (app h prefix) lhs then Some rest else None
+      else
+        None
+  | _ -> None
+
+let rewrite_metaterm ?(occs=[]) lhs rhs target =
+  let accept = match occs with
+    | [] -> (fun _ -> true)
+    | ns -> (fun i -> List.mem i ns)
+  in
+  let occ = ref 0 in
+  let replaced = ref 0 in
+  let safe_target = normalize_binders ~used:(get_used [lhs; rhs]) target in
+  let rec map_lr f = function
+    | [] -> []
+    | x :: xs ->
+        let y = f x in
+        y :: map_lr f xs
+  in
+  let rec rewrite_term t =
+    let t = hnorm t in
+    if eq_eta t lhs then begin
+      incr occ ;
+      if accept !occ then begin
+        incr replaced ;
+        rhs
+      end else
+        t
+    end else
+      match observe t with
+      | Var _ | DB _ -> t
+      | Lam ([], body) -> rewrite_term body
+      | Lam (b :: bs, body) ->
+          let inner = if bs = [] then body else lambda bs body in
+          lambda [b] (rewrite_term inner)
+      | App (h, args) ->
+          begin match match_app_prefix lhs h args with
+          | Some rest_args ->
+              incr occ ;
+              if accept !occ then begin
+                incr replaced ;
+                let rest_args' = map_lr rewrite_term rest_args in
+                hnorm (app rhs rest_args')
+              end else begin
+                let h' = rewrite_term h in
+                let args' = map_lr rewrite_term args in
+                hnorm (app h' args')
+              end
+          | None ->
+              let h' = rewrite_term h in
+              let args' = map_lr rewrite_term args in
+              hnorm (app h' args')
+          end
+      | Susp _ | Ptr _ ->
+          [%bug] "rewrite_term: unexpected suspension/pointer"
+  in
+  (* Traverse strictly left-to-right so occurrence numbers match print order. *)
+  let rewrite_obj obj =
+    let context =
+      Context.context_to_list obj.context
+      |> map_lr rewrite_term
+      |> List.fold_left (fun cx e -> Context.add e cx) Context.empty
+    in
+    let mode = match obj.mode with
+      | Async -> Async
+      | Sync focus -> Sync (rewrite_term focus)
+    in
+    let right = rewrite_term obj.right in
+    { context ; mode ; right }
+  in
+  let rec rewrite_mt = function
+    | (True | False) as t -> t
+    | Eq (a, b) ->
+        let a = rewrite_term a in
+        let b = rewrite_term b in
+        Eq (a, b)
+    | Obj (obj, r) ->
+        Obj (rewrite_obj obj, r)
+    | Arrow (a, b) ->
+        let a = rewrite_mt a in
+        let b = rewrite_mt b in
+        Arrow (a, b)
+    | Binding (binder, bindings, body) ->
+        Binding (binder, bindings, rewrite_mt body)
+    | Or (a, b) ->
+        let a = rewrite_mt a in
+        let b = rewrite_mt b in
+        Or (a, b)
+    | And (a, b) ->
+        let a = rewrite_mt a in
+        let b = rewrite_mt b in
+        And (a, b)
+    | Pred (p, r) ->
+        Pred (rewrite_term p, r)
+  in
+  let rewritten = rewrite_mt safe_target in
+  match List.find_opt (fun n -> n > !occ) occs with
+  | Some n ->
+      Result.error
+        (Printf.sprintf "Occurrence %d out of range (found %d)" n !occ)
+  | None ->
+      if !replaced = 0 then
+        Result.ok (target, 0)
+      else
+        Result.ok (normalize rewritten, !replaced)

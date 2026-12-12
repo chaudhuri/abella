@@ -570,6 +570,9 @@ let run_atomic frames sq cmd
       in
       { next = Updated sq ; progressed = (ids <> [] || h <> None) ;
         skip_seen = false }
+  | Rewrite (dir, eq, occs, tgt, hint) ->
+      let+ sq = Prover.rewrite sq ~hint dir eq occs tgt in
+      { next = Updated sq ; progressed = true ; skip_seen = false }
   | Split ->
       let+ gs =
         Prover.split sq false

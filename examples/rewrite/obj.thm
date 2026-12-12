@@ -1,0 +1,28 @@
+%% Rewriting inside object-level sequents `{G |- A}`
+
+Specification "obj".
+
+Theorem obj_concl : forall (T : tm -> tm) U V G,
+  {G |- val (T U)} -> T U = T V -> {G |- val (T V)}.
+intros Hval Heq.
+rewrite Heq (Hval).
+search.
+
+Theorem obj_ctx_suspended : forall (T : tm -> olist) U V B,
+  {T U |- B} -> T U = T V -> {T V |- B}.
+intros Hseq Heq.
+rewrite Heq (Hseq).
+search.
+
+Theorem obj_ctx_norm : forall (T : tm -> tm) U V G L B,
+  {G |- B} -> G = (val (T U) :: L) -> T U = T V -> {L, val (T V) |- B}.
+intros Hseq Hctx Heq.
+rewrite Hctx (Hseq).
+rewrite Heq (Hseq).
+search.
+
+Theorem obj_abs_eq : forall (A B : tm -> tm),
+  (nabla x, A x = B x) -> {eq (abs A) (abs B)}.
+intros Heq.
+rewrite Heq.
+search.

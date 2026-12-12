@@ -250,6 +250,96 @@ let rec eq t1 t2 =
         && eq t1 t2
     | _ -> false
 
+let rec has_free_db k t =
+  match observe (hnorm t) with
+  | Var _ -> false
+  | DB i -> i = k
+  | App (h, args) -> has_free_db k h || List.exists (has_free_db k) args
+  | Lam (idtys, body) -> has_free_db (k + List.length idtys) body
+  | Susp _ | Ptr _ -> [%bug] "has_free_db: unexpected suspension/pointer"
+
+(* Preserve Ptr references on free variables by returning [t] rather than
+   [observe t] in the unchanged cases. *)
+let rec shift_db delta cutoff t =
+  let t = hnorm t in
+  match observe t with
+  | Var _ -> t
+  | DB i -> if i > cutoff then db (i + delta) else t
+  | App (h, args) ->
+      app (shift_db delta cutoff h) (List.map (shift_db delta cutoff) args)
+  | Lam (idtys, body) ->
+      lambda idtys (shift_db delta (cutoff + List.length idtys) body)
+  | Susp _ | Ptr _ -> [%bug] "shift_db: unexpected suspension/pointer"
+
+let rec eta_contract t =
+  let t = hnorm t in
+  match observe t with
+  | Var _ | DB _ -> t
+  | App (h, args) ->
+      hnorm (app (eta_contract h) (List.map eta_contract args))
+  | Lam (idtys, body) ->
+      let body = eta_contract body in
+      let rec strip rev_idtys body =
+        match rev_idtys with
+        | [] -> ([], body)
+        | _ :: rev_rest ->
+            match observe (hnorm body) with
+            | App (h, args) ->
+                (match List.rev args with
+                 | last_arg :: rev_init ->
+                     (match observe (hnorm last_arg) with
+                      | DB 1
+                        when not (has_free_db 1 h)
+                          && List.for_all
+                               (fun a -> not (has_free_db 1 a)) rev_init ->
+                          let new_body =
+                            hnorm
+                              (shift_db (-1) 0 (app h (List.rev rev_init)))
+                          in
+                          strip rev_rest new_body
+                      | _ -> (rev_idtys, body))
+                 | [] -> (rev_idtys, body))
+            | _ -> (rev_idtys, body)
+      in
+      let rev_idtys, body = strip (List.rev idtys) body in
+      lambda (List.rev rev_idtys) body
+  | Susp _ | Ptr _ -> [%bug] "eta_contract: unexpected suspension/pointer"
+
+let rec eq_eta t1 t2 =
+  let t1 = hnorm t1 in
+  let t2 = hnorm t2 in
+  match observe t1, observe t2 with
+  | DB i1, DB i2 -> i1 = i2
+  | Var v1, Var v2 -> eq_var v1 v2
+  | App (h1, l1), App (h2, l2) ->
+      List.length l1 = List.length l2 &&
+      List.for_all2 eq_eta (h1 :: l1) (h2 :: l2)
+  | Lam (idtys1, b1), Lam (idtys2, b2) ->
+      let n1 = List.length idtys1 in
+      let n2 = List.length idtys2 in
+      if n1 = n2 then
+        List.for_all2 eq_ty (get_ctx_tys idtys1) (get_ctx_tys idtys2) &&
+        eq_eta b1 b2
+      else if n1 < n2 then
+        let p2 = List.take n1 idtys2 in
+        let r2 = List.drop n1 idtys2 in
+        List.for_all2 eq_ty (get_ctx_tys idtys1) (get_ctx_tys p2) &&
+        eq_eta b1 (lambda r2 b2)
+      else
+        let p1 = List.take n2 idtys1 in
+        let r1 = List.drop n2 idtys1 in
+        List.for_all2 eq_ty (get_ctx_tys p1) (get_ctx_tys idtys2) &&
+        eq_eta (lambda r1 b1) b2
+  | Lam (idtys, b), _ ->
+      let n = List.length idtys in
+      let dbs = List.init n (fun i -> db (n - i)) in
+      eq_eta b (app (shift_db n 0 t2) dbs)
+  | _, Lam (idtys, b) ->
+      let n = List.length idtys in
+      let dbs = List.init n (fun i -> db (n - i)) in
+      eq_eta (app (shift_db n 0 t1) dbs) b
+  | _ -> false
+
 let eq_idterm (id1,t1) (id2,t2) =
   id1 = id2 && eq t1 t2
 

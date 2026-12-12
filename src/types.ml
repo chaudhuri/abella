@@ -168,6 +168,15 @@ module Hint = struct
   type t = alt list
 end
 
+type rewrite_dir =
+  | Left_to_right
+  | Right_to_left
+
+type rewrite_target =
+  | Rewrite_goal
+  | Rewrite_hyps of id list
+  | Rewrite_all
+
 type command =
   | Induction    of int list * Hint.t
   | CoInduction  of Hint.t
@@ -190,6 +199,7 @@ type command =
   | Unabbrev     of id list
   | Rename       of id * id
   | Permute      of id list * id option
+  | Rewrite      of rewrite_dir * clearable * int list * rewrite_target * Hint.t
   | Search       of [`nobounds | `depth of depth_bound | `witness of witness]
   | Split
   | SplitStar
@@ -516,6 +526,22 @@ let rec command_to_string c =
         sprintf "permute (%s)%s"
           (String.concat " " ids)
           (match t with None -> "" | Some h -> " " ^ h)
+    | Rewrite (dir, eq, occs, tgt, hn) ->
+        let dirs = match dir with
+          | Left_to_right -> ""
+          | Right_to_left -> "<- "
+        in
+        let occss = match occs with
+          | [] -> ""
+          | ns -> " @ " ^ String.concat " " (List.map string_of_int ns)
+        in
+        let tgts = match tgt with
+          | Rewrite_goal -> ""
+          | Rewrite_hyps hs -> " (" ^ String.concat " " hs ^ ")"
+          | Rewrite_all -> " (all)"
+        in
+        sprintf "%srewrite %s%s%s%s"
+          (hint_to_string hn) dirs (clearable_to_string eq) occss tgts
     | Search(`nobounds) -> "search"
     | Search(`depth d) -> sprintf "search %d" d
     | Search(`witness w) -> sprintf "search with %s" (witness_to_string w)

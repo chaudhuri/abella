@@ -1811,6 +1811,128 @@ let search_cut_tests = [
         );
     ]
 
+let rewrite_tests = [
+      test_case "extract_rewrite_eq handles Eq, nabla-Eq, and non-Eq"
+        (fun () ->
+           let eq_mt = freshen "(T : i -> i) t1 = T t2" in
+           let nabla_mt = freshen "nabla (x : i), (A : i -> i) x = B x" in
+           let non_eq_mt = freshen "forall x, x = t1" in
+           begin match extract_rewrite_eq Types.Left_to_right eq_mt with
+           | Some (lhs, rhs) ->
+               assert_term_pprint_equal "T t1" lhs ;
+               assert_term_pprint_equal "T t2" rhs
+           | None -> Alcotest.fail "expected Eq"
+           end ;
+           begin match extract_rewrite_eq Types.Right_to_left nabla_mt with
+           | Some (lhs, rhs) ->
+               assert_term_pprint_equal "B" lhs ;
+               assert_term_pprint_equal "A" rhs
+           | None -> Alcotest.fail "expected nabla Eq"
+           end ;
+           Alcotest.check Alcotest.bool "forall is not extractable" true
+             (Option.is_none
+                (extract_rewrite_eq Types.Left_to_right non_eq_mt))) ;
+
+      test_case "rewrite_metaterm basic and curried prefix match"
+        (fun () ->
+           let ctx =
+             [("X", Term.var Eigen "X" 0 iiity);
+              ("X1", Term.var Eigen "X1" 0 iiity);
+              ("U", Term.var Eigen "U" 0 ity)]
+           in
+           let eq_mt = parse_metaterm ~ctx "nabla x, X t1 x = X1 t1 x" in
+           let lhs, rhs =
+             Option.get (extract_rewrite_eq Types.Left_to_right eq_mt)
+           in
+           let goal = parse_metaterm ~ctx "X t1 U = X1 t1 U" in
+           match rewrite_metaterm lhs rhs goal with
+           | Ok (res, count) ->
+               Alcotest.check Alcotest.int "replaced count" 1 count ;
+               assert_pprint_equal "X1 t1 U = X1 t1 U" res
+           | Error msg -> Alcotest.fail msg) ;
+
+      test_case "rewrite_metaterm occurrence selection and out-of-range"
+        (fun () ->
+           let eq_mt = freshen "t1 = t2" in
+           let lhs, rhs =
+             Option.get (extract_rewrite_eq Types.Left_to_right eq_mt)
+           in
+           let target = freshen "rel1 t1 t1" in
+           begin match rewrite_metaterm ~occs:[2] lhs rhs target with
+           | Ok (res, count) ->
+               Alcotest.check Alcotest.int "replaced count" 1 count ;
+               assert_pprint_equal "rel1 t1 t2" res
+           | Error msg -> Alcotest.fail msg
+           end ;
+           let eq_target = freshen "iapp t1 t1 = iapp t1 t2" in
+           begin match rewrite_metaterm ~occs:[2] lhs rhs eq_target with
+           | Ok (res, count) ->
+               Alcotest.check Alcotest.int "eq replaced count" 1 count ;
+               assert_pprint_equal "iapp t1 t2 = iapp t1 t2" res
+           | Error msg -> Alcotest.fail msg
+           end ;
+           begin match rewrite_metaterm ~occs:[3] lhs rhs target with
+           | Ok _ -> Alcotest.fail "expected out-of-range error"
+           | Error msg ->
+               Alcotest.check Alcotest.string "error"
+                 "Occurrence 3 out of range (found 2)" msg
+           end) ;
+
+      test_case "rewrite_metaterm single-pass on self-referential eq"
+        (fun () ->
+           let ctx = [("X", Term.var Eigen "X" 0 ity)] in
+           let eq_mt = parse_metaterm ~ctx "X = r1 X" in
+           let lhs, rhs =
+             Option.get (extract_rewrite_eq Types.Left_to_right eq_mt)
+           in
+           let target = parse_metaterm ~ctx "foo X" in
+           match rewrite_metaterm lhs rhs target with
+           | Ok (res, count) ->
+               Alcotest.check Alcotest.int "one pass only" 1 count ;
+               assert_pprint_equal "foo (r1 X)" res
+           | Error msg -> Alcotest.fail msg) ;
+
+      test_case "rewrite_metaterm avoids capture under forall and nabla"
+        (fun () ->
+           let eq_mt = parse_metaterm "t1 = t2" in
+           let lhs, rhs =
+             Option.get (extract_rewrite_eq Types.Left_to_right eq_mt)
+           in
+           let target =
+             parse_metaterm "forall t2, rel1 t2 t1 /\\ (nabla t2, rel1 t2 t1)"
+           in
+           match rewrite_metaterm lhs rhs target with
+           | Ok (res, count) ->
+               Alcotest.check Alcotest.int "replaced count" 2 count ;
+               assert_pprint_equal
+                 "forall t3, rel1 t3 t2 /\\ (nabla t4, rel1 t4 t2)" res
+           | Error msg -> Alcotest.fail msg) ;
+
+      test_case "rewrite_metaterm preserves restrictions and untouched targets"
+        (fun () ->
+           let eq_mt = freshen "t1 = t2" in
+           let lhs, rhs =
+             Option.get (extract_rewrite_eq Types.Left_to_right eq_mt)
+           in
+           let restricted = match freshen "foo t1" with
+             | Pred (p, _) -> Pred (p, Smaller 1)
+             | _ -> assert false
+           in
+           begin match rewrite_metaterm lhs rhs restricted with
+           | Ok (res, count) ->
+               Alcotest.check Alcotest.int "replaced count" 1 count ;
+               assert_pprint_equal "foo t2 *" res
+           | Error msg -> Alcotest.fail msg
+           end ;
+           let untouched = parse_metaterm "forall t2, foo t2" in
+           match rewrite_metaterm lhs rhs untouched with
+           | Ok (res, count) ->
+               Alcotest.check Alcotest.int "zero replaced" 0 count ;
+               Alcotest.check Alcotest.bool "exact original returned" true
+                 (res == untouched)
+           | Error msg -> Alcotest.fail msg) ;
+    ]
+
 let tests =
   suite "Tactics"
     (group "Object Cut" object_cut_tests @
@@ -1823,4 +1945,5 @@ let tests =
      group "Search" search_tests @
      group "Unfold" unfold_tests @
      group "Permute" permute_tests @
-     group "Search Cut" search_cut_tests)
+     group "Search Cut" search_cut_tests @
+     group "Rewrite" rewrite_tests)

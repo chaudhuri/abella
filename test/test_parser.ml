@@ -596,4 +596,34 @@ let tests =
            | _ -> Alcotest.fail "expected trailing '; search.' to be rejected"
            | exception _ -> ()) ;
 
+      test_case "Rewrite command forms"
+        (fun () ->
+           assert_command_pprint "rewrite H1" "rewrite H1." ;
+           assert_command_pprint "rewrite H1" "rewrite -> H1." ;
+           assert_command_pprint "rewrite <- *H1" "rewrite <- *H1." ;
+           assert_command_pprint "rewrite H1 @ 1 3" "rewrite H1 @ 1 3." ;
+           assert_command_pprint "rewrite H1 @ 2" "rewrite H1 @2." ;
+           assert_command_pprint "rewrite H1 (H2)" "rewrite H1 (H2)." ;
+           assert_command_pprint "rewrite H1 (H2 H3)" "rewrite H1 (H2 H3)." ;
+           assert_command_pprint "rewrite H1 (all)" "rewrite H1 (all)." ;
+           assert_command_pprint "H3 : rewrite <- H1 @ 2 (H2)"
+             "H3 : rewrite <- H1 @ 2 (H2)." ;
+           assert_command_pprint "try rewrite H1" "try rewrite H1." ;
+           assert_command_pprint "repeat rewrite H1" "repeat rewrite H1." ;
+           assert_command_pprint "rewrite H1 (H2) ; search"
+             "(rewrite H1 (H2) ; search)." ;
+           assert_command_pprint "rewrite H1 ; search"
+             "rewrite H1 ; search.") ;
+
+      test_case "Rewrite remains valid id; in and at remain hyp names"
+        (fun () ->
+           assert_pprint_equal_parse "rewrite in at -> at in rewrite" ;
+           assert_top_pprint "Type in o -> o -> o" "Type in o -> o -> o." ;
+           assert_top_pprint "Type at o" "Type at o." ;
+           assert_command_pprint "apply H with in = at"
+             "apply H with in = at." ;
+           assert_command_pprint "apply H with rewrite = in"
+             "apply H with rewrite = in." ;
+           assert_command_pprint "rewrite in (at)" "rewrite in (at).") ;
+
     ]

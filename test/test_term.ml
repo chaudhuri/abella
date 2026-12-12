@@ -256,6 +256,65 @@ let abstract_tests = [
           Alcotest.check term_testable "terms differ" expected actual) ;
     ]
 
+let eta_tests = [
+      test_case "eta_contract single and multi binder"
+        (fun () ->
+           let f = uconst "f" in
+           let t1 = 1 /// (f ^^ [db 1]) in
+           let t2 = 2 /// (f ^^ [db 2; db 1]) in
+           Alcotest.check term_testable "single" f (eta_contract t1) ;
+           Alcotest.check term_testable "multi" f (eta_contract t2)) ;
+
+      test_case "eta_contract stops when var used earlier or swapped"
+        (fun () ->
+           let f = uconst "f" in
+           let dup = 1 /// (f ^^ [db 1; db 1]) in
+           let swap = 2 /// (f ^^ [db 1; db 2]) in
+           Alcotest.check term_testable "dup" dup (eta_contract dup) ;
+           Alcotest.check term_testable "swap" swap (eta_contract swap)) ;
+
+      test_case "eta_contract nested lambda referencing outer dB"
+        (fun () ->
+           let f = uconst "f" in
+           let g = uconst "g" in
+           let t = 1 /// (f ^^ [1 /// (g ^^ [db 2; db 1])]) in
+           let expected = 1 /// (f ^^ [g ^^ [db 1]]) in
+           Alcotest.check term_testable "nested" expected (eta_contract t)) ;
+
+      test_case "eta_contract preserves Ptr on free vars"
+        (fun () ->
+           let f = uvar Eigen "F" 0 in
+           let contracted = eta_contract (1 /// (f ^^ [db 1])) in
+           Alcotest.check Alcotest.bool "still a Ptr" true
+             (Term.is_free contracted) ;
+           Alcotest.check Alcotest.bool "same var" true (Term.eq f contracted)) ;
+
+      test_case "eq_eta handles eta-equivalent and mismatched terms"
+        (fun () ->
+           let f = Term.const "f" iiity in
+           let g = Term.const "g" (Term.tyarrow [aty] bty) in
+           let t1 = Term.lambda [("x", ity)] (f ^^ [db 1]) in
+           let t2 = Term.lambda [("x", ity); ("y", ity)] (f ^^ [db 2; db 1]) in
+           let id_a = Term.lambda [("x", Term.tyarrow [aty] bty)] (db 1) in
+           let id_a_eta =
+             Term.lambda [("x", Term.tyarrow [aty] bty); ("y", aty)]
+               (db 2 ^^ [db 1])
+           in
+           let mismatch_lam = Term.lambda [("x", aty)] (db 1) in
+           let mismatch_lam2 = Term.lambda [("x", bty)] (db 1) in
+           Alcotest.check Alcotest.bool "t1 ~ f" true (eq_eta t1 f) ;
+           Alcotest.check Alcotest.bool "f ~ t1" true (eq_eta f t1) ;
+           Alcotest.check Alcotest.bool "t2 ~ f" true (eq_eta t2 f) ;
+           Alcotest.check Alcotest.bool "t1 ~ t2" true (eq_eta t1 t2) ;
+           Alcotest.check Alcotest.bool "id ~ id_eta" true
+             (eq_eta id_a id_a_eta) ;
+           Alcotest.check Alcotest.bool "id_eta ~ id" true
+             (eq_eta id_a_eta id_a) ;
+           Alcotest.check Alcotest.bool "type mismatch" false
+             (eq_eta mismatch_lam mismatch_lam2) ;
+           Alcotest.check Alcotest.bool "unrelated" false (eq_eta f g)) ;
+    ]
+
 let tests =
   suite "Term"
     (group "Norm" norm_tests @
@@ -263,4 +322,5 @@ let tests =
      group "Typing" typing_tests @
      group "Binding" binding_tests @
      group "Substitution" substitution_tests @
-     group "Abstract" abstract_tests)
+     group "Abstract" abstract_tests @
+     group "Eta" eta_tests)

@@ -62,6 +62,7 @@
     "permute",       PERMUTE ;
     "rename",        RENAME ;
     "repeat",        REPEAT ;
+    "rewrite",       REWRITE ;
     "right",         RIGHT ;
     "fchain",        SATURATE ;
     "search",        SEARCH ;
@@ -138,6 +139,7 @@ rule token = parse
 
 | ":"                { COLON }
 | "->"               { RARROW }
+| "<-"               { LARROW }
 | '-' + as b         { BULLET b }
 | "**" '*' * as b    { STARS b }
 | "*"                { STAR }
