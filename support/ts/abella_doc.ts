@@ -7,6 +7,7 @@
 import { abellaKeywords } from "./keywords.generated";
 import { createThemeToggle } from "./theme-toggle";
 import { installProjectShare } from "./abella-doc-share";
+import { Content } from "./abella-doc-content";
 import {
   diffSequentsToString,
   escapeHtml,
@@ -15,72 +16,6 @@ import {
   sequentToString,
   type SequentObj,
 } from "./abella-doc-sequent";
-
-function isPresent<A>(arg: A | null | undefined): A {
-  if (arg === undefined || arg === null) throw new Error("Bug: isPresent()");
-  return arg;
-}
-
-class Content {
-  readonly source: string;
-  marks: Array<[number, string]>;
-  private dirty: boolean;
-
-  constructor(source: string) {
-    this.source = source;
-    this.marks = new Array();
-    this.dirty = false;
-  }
-
-  addMark(pos: number, thing: string) {
-    if (pos < 0 || pos > this.source.length) {
-      throw new Error(`bug: Content.addMark(${pos}, ${thing}, limit=${this.source.length})`);
-      // console.log(`bug: Content.addMark(${pos}, ${thing}, limit=${this.source.length})`);
-      // return;
-    }
-    this.marks.push([pos, thing]);
-    this.dirty = true;          // [HACK] optimizable?
-  }
-
-  fontify(start: number, stop: number, rex: RegExp, cls: string) {
-    if (start < 0 || start > stop || stop > this.source.length) {
-      throw new Error(`bug: Content.fontify(${start}, ${stop}, ..., ${cls})`);
-      // console.log(`bug: Content.fontify(${start}, ${stop}, ..., ${cls})`);
-      // return;
-    }
-    const extract = this.source.slice(start, stop);
-    for (let match of extract.matchAll(rex)) {
-      const matchStart = start + isPresent(match.index);
-      const matchStop = matchStart + match[0].length;
-      if (matchStop > stop) continue;
-      this.addMark(matchStart, `<span class="${cls}">`);
-      this.addMark(matchStop, `</span>`);
-    }
-  }
-
-  toString(): string {
-    if (this.dirty) {
-      this.marks.sort((a, b) => a[0] - b[0]);
-      this.dirty = false;
-    }
-    const marks = this.marks.values();
-    let result = "";
-    let curPos = 0;
-    while (curPos < this.source.length) {
-      const next = marks.next();
-      if (next.done) break;
-      const [nextMarkPos, nextMark] = next.value;
-      if (nextMarkPos < curPos)
-        throw new Error(`bug: Content.toString(curPos = ${curPos}, nextMarkPos = ${nextMarkPos})`);
-      result += escapeHtml(this.source.slice(curPos, nextMarkPos));
-      curPos = nextMarkPos;
-      result += nextMark;
-    }
-    if (curPos < this.source.length)
-      result += escapeHtml(this.source.slice(curPos, this.source.length));
-    return result;
-  }
-}
 
 function keywordRex(words: readonly string[]): RegExp {
   const alternatives = words
