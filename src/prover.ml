@@ -2714,6 +2714,13 @@ let saturate env sq ?hint ?depth lemmas
     : (sequent list, string) result =
   List.iter (warn_hyp_name sq) lemmas ;
   let sr = Frame.get_sr env in
+  let is_itype = Frame.is_itype env in
+  let ktype_ok ~since =
+    try
+      Term.check_ktype_bindings ~is_itype ~since ;
+      true
+    with Failure _ -> false
+  in
   let focus_lemmas =
     List.fold_left
       (fun acc name ->
@@ -2895,15 +2902,19 @@ let saturate env sq ?hint ?depth lemmas
                 purepos sq ~ts ~succ form
             | Eq (t1, t2) ->
                 unwind_state begin fun () ->
-                  if Unify.try_right_unify t1 t2 then succ ts
+                  let since = Term.get_bind_state () in
+                  if Unify.try_right_unify t1 t2 && ktype_ok ~since then
+                    succ ts
                 end ()
             | Pred (_, cr) ->
                 List.iter ~guard:unwind_state begin fun h ->
                   match (h : hyp).term with
                   | Pred (_, hr) ->
                       if satisfies hr cr then
+                        let since = Term.get_bind_state () in
                         all_meta_right_permute_unify
-                          ~sc:(fun _ -> succ ts) form h.term
+                          ~sc:(fun _ -> if ktype_ok ~since then succ ts)
+                          form h.term
                   | _ -> ()
                 end
                   (List.unique
@@ -2944,16 +2955,17 @@ let saturate env sq ?hint ?depth lemmas
                     in
                     release sq ~ts ~nvs ~nhs (form :: forms)
                 | Eq (t1, t2) -> begin
+                    let since = Term.get_bind_state () in
                     match
                       Unify.try_left_unify_cpairs
                         ~used:(nvs @ sq.vars) t1 t2
                     with
-                    | Some cpairs ->
+                    | Some cpairs when ktype_ok ~since ->
                         let nhs =
                           List.map (fun (t1, t2) -> Eq (t1, t2)) cpairs @ nhs
                         in
                         release sq ~ts ~nvs ~nhs forms
-                    | None -> []
+                    | _ -> []
                   end
                 | _ ->
                     let form = normalize form in

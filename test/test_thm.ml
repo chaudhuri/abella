@@ -2051,6 +2051,40 @@ let test_itype_soundness_negative () =
     assert_error_contains
       (process_command "Specification \"badhead\".")
       "itype"
+  end ;
+  (* fchain enforces ktype bindings *)
+  with_session begin fun () ->
+    ok [
+      "Inductive Type empty : itype by." ;
+      "Kind box itype -> type." ;
+      "Type mk box !A." ;
+      "Define is_empty_box : box !A -> prop by ; is_empty_box mk := forall (x : !A), false." ;
+      "Theorem boom[A] : is_empty_box (mk : box A) -> false." ;
+      "intros." ; "case H1." ;
+      "assert nabla (n : A), false." ; "apply H2 with x = n1." ; "case H3." ;
+      "Theorem t : false." ;
+      "assert is_empty_box (mk : box empty)." ;
+      "unfold." ; "induction on x." ; "intros." ; "case H1." ;
+    ] ;
+    assert_ok (fst (process_command "fchain boom.")) ;
+    assert_error_contains (process_command "search.") "Search failed"
+  end ;
+  with_session begin fun () ->
+    ok [
+      "Inductive Type empty : itype by." ;
+      "Kind tm type." ;
+      "Kind box itype -> type." ;
+      "Type mk box !A." ;
+      "Define is_empty_box : box !A -> prop by ; is_empty_box mk := forall (x : !A), false." ;
+      "Theorem boom[A] : is_empty_box (mk : box A) -> false." ;
+      "intros." ; "case H1." ;
+      "assert nabla (n : A), false." ; "apply H2 with x = n1." ; "case H3." ;
+      "Theorem t : is_empty_box (mk : box tm) -> false." ;
+      "intros H2." ;
+      "assert is_empty_box (mk : box empty)." ;
+      "unfold." ; "induction on x." ; "intros." ; "case H3." ;
+      "fchain boom." ;
+    ]
   end
 
 let tests = suite "thm" [
