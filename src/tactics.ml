@@ -411,10 +411,17 @@ let extract_terms_from_cpairs cpairs =
   | None -> []
   | Some pl -> List.fold_left (fun l (a,b) -> a::b::l) [] pl
 
-let try_left_unify_cpairs_fully_inferred ~is_itype ~used ~msg t1 t2 =
+let ktype_ok ~is_itype ~since =
+  try
+    check_ktype_bindings ~is_itype ~since ;
+    true
+  with Failure _ -> false
+
+let try_left_unify_cpairs_fully_inferred
+    ~is_itype ~used ?(extra=[]) ~msg t1 t2 =
   let since = get_bind_state () in
   let cpairs = try_left_unify_cpairs ~used t1 t2 in
-  let rterms = t1 :: t2 :: (extract_terms_from_cpairs cpairs) in
+  let rterms = t1 :: t2 :: extra @ (extract_terms_from_cpairs cpairs) in
   (match cpairs with
    | None -> ()
    | Some _ ->
@@ -423,10 +430,11 @@ let try_left_unify_cpairs_fully_inferred ~is_itype ~used ~msg t1 t2 =
        failwith msg);
   cpairs
 
-let try_right_unify_cpairs_fully_inferred ~is_itype ~msg t1 t2 =
+let try_right_unify_cpairs_fully_inferred
+    ~is_itype ?(extra=[]) ~msg t1 t2 =
   let since = get_bind_state () in
   let cpairs = try_right_unify_cpairs t1 t2 in
-  let rterms = t1 :: t2 :: (extract_terms_from_cpairs cpairs) in
+  let rterms = t1 :: t2 :: extra @ (extract_terms_from_cpairs cpairs) in
   (match cpairs with
    | None -> ()
    | Some _ ->
@@ -528,6 +536,8 @@ let case_aux ~used ~sr ~is_itype ~clauses ~mutual ~defs ~global_support term =
         let fresh_used, fresh_head, fresh_body =
           freshen_clause ~sr ~support ~used clause in
         if has_eigen_head fresh_head then begin
+          if terms_contain_tyvar (fresh_head :: fresh_body) then
+            failwith (msg_cannot_fully_infer_prog_clause fresh_head fresh_body) ;
           let new_vars = term_vars_alist Eigen (fresh_head :: sync_obj.right :: fresh_body) in
           let body = List.map rewrap_antecedent fresh_body in
           Some { bind_state = get_bind_state () ;
@@ -536,7 +546,7 @@ let case_aux ~used ~sr ~is_itype ~clauses ~mutual ~defs ~global_support term =
         end else begin
           let msg = msg_cannot_fully_infer_prog_clause fresh_head fresh_body in
           match try_left_unify_cpairs_fully_inferred ~is_itype
-                  fresh_head sync_obj.right
+                  ~extra:fresh_body fresh_head sync_obj.right
                   ~used:(fresh_used @ used) ~msg with
           | Some cpairs ->
               let new_vars =
@@ -782,8 +792,9 @@ let unfold_defs ~sr ~is_itype ~mdefs clause_sel ~ts goal r =
   List.flatten_map
     (fun (i, (tids, head, body)) -> unfold_def tids head body i)
 
-let try_unify_cpairs cpairs =
-  List.for_all (curry try_right_unify) cpairs
+let try_unify_cpairs ~is_itype cpairs =
+  let since = get_bind_state () in
+  List.for_all (curry try_right_unify) cpairs && ktype_ok ~is_itype ~since
 
 let rec disjoin = function
   | [] -> False
@@ -844,14 +855,14 @@ let unfold ?(get_clause = fun _ -> None) ~sr ?(is_itype = fun _ -> false)
                   freshen_nameless_clause ~sr ~support ~ts:0 cl in
                 exclaim "unfold" vars head body ;
                 let msg = msg_cannot_fully_infer_prog_clause head body in
-                match try_right_unify_cpairs_fully_inferred ~is_itype ~msg
-                        head goal.right with
+                match try_right_unify_cpairs_fully_inferred ~is_itype
+                        ~extra:body ~msg head goal.right with
                 | None ->
                     failwithf "Head of program clause named %S not\
                               \ unifiable with goal"
                       nm
                 | Some cpairs ->
-                    if try_unify_cpairs cpairs then begin
+                    if try_unify_cpairs ~is_itype cpairs then begin
                       let new_vars = List.map (fun (x, xv) -> (x, find_vars Logic [xv])) vars in
                       let quant_vars =
                         List.fold_left
@@ -963,11 +974,12 @@ let search ~depth:n ~hyps ~clauses ~def_unfold ~sr
     List.map freshen_clause |>
     List.iter ~guard:unwind_state begin fun (i, (head, body)) ->
       let msg = msg_cannot_fully_infer_prog_clause head body in
-      match try_right_unify_cpairs_fully_inferred ~is_itype ~msg head goal with
+      match try_right_unify_cpairs_fully_inferred ~is_itype
+              ~extra:body ~msg head goal with
       | None -> ()
       | Some cpairs ->
           let sc ws =
-            if try_unify_cpairs cpairs then
+            if try_unify_cpairs ~is_itype cpairs then
               sc (WUnfold(p, i, ws)) in
           let witnesses = match witness with
             | WUnfold (_, _, ws) when List.length ws = List.length body -> ws
@@ -991,7 +1003,8 @@ let search ~depth:n ~hyps ~clauses ~def_unfold ~sr
         List.find_all (fun (_id, h) -> satisfies (term_to_restriction h) r) |>
         List.map (fun (id, h) -> (id, term_to_async_obj h)) |>
         List.iter ~guard:unwind_state begin fun (id, obj) ->
-          if derivable goal obj then sc (WHyp id)
+          let since = get_bind_state () in
+          if derivable goal obj && ktype_ok ~is_itype ~since then sc (WHyp id)
         end in
       match r with
       | Smaller _ | Equal _ -> ()
@@ -1036,7 +1049,8 @@ let search ~depth:n ~hyps ~clauses ~def_unfold ~sr
         List.find_all (fun (_id, h) -> satisfies (term_to_restriction h) r) |>
         List.map (fun (id, h) -> (id, term_to_sync_obj h)) |>
         List.iter ~guard:unwind_state begin fun (id, obj) ->
-          if derivable goal obj then sc (WHyp id)
+          let since = get_bind_state () in
+          if derivable goal obj && ktype_ok ~is_itype ~since then sc (WHyp id)
         end in
       match r with
       | Smaller _ | Equal _ -> ()
@@ -1078,7 +1092,10 @@ let search ~depth:n ~hyps ~clauses ~def_unfold ~sr
           | _ -> true
         in
         if pmatch then
-          all_meta_right_permute_unify ~sc:(fun () -> sc (WHyp id)) goal hyp
+          let since = get_bind_state () in
+          all_meta_right_permute_unify
+            ~sc:(fun () -> if ktype_ok ~is_itype ~since then sc (WHyp id))
+            goal hyp
       end in
     match goal with
     | True -> begin
@@ -1091,7 +1108,10 @@ let search ~depth:n ~hyps ~clauses ~def_unfold ~sr
         match witness with
         | WMagic | WReflexive ->
             unwind_state
-              (fun () -> if try_right_unify left right then sc WReflexive)
+              (fun () ->
+                 let since = get_bind_state () in
+                 if try_right_unify left right && ktype_ok ~is_itype ~since then
+                   sc WReflexive)
               ()
         | _ -> bad_witness ()
       end
@@ -1240,7 +1260,7 @@ let search ~depth:n ~hyps ~clauses ~def_unfold ~sr
           set_bind_state state ;
           metaterm_aux subn hyps body ts
             ~witness
-            ~sc:(fun w -> if try_unify_cpairs cpairs then
+            ~sc:(fun w -> if try_unify_cpairs ~is_itype cpairs then
                     sc (WUnfold(p, i, [w])))
         end in
       unwind_state doit ()

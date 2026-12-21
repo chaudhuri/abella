@@ -2085,6 +2085,35 @@ let test_itype_soundness_negative () =
       "unfold." ; "induction on x." ; "intros." ; "case H3." ;
       "fchain boom." ;
     ]
+  end ;
+  (* spec-logic search / case reject unresolved body-only ktype tyvars *)
+  with_session begin fun () ->
+    Source.add_virtual "bodyktype.sig"
+      "sig bodyktype.\ntype is_nil !A -> o.\ntype eq_it !A -> !A -> o.\ntype run o.\n" ;
+    Source.add_virtual "bodyktype.mod"
+      "module bodyktype.\nis_nil nil.\nrun :- is_nil X, pi y\\ eq_it X y => eq_it X y.\n" ;
+    ok [
+      "Specification \"bodyktype\"." ;
+      "Theorem t : {run}." ;
+      "assert {is_nil (nil : list o)}." ;
+    ] ;
+    assert_error_contains
+      (process_command "search.")
+      "Cannot fully infer the type of the program clause"
+  end ;
+  with_session begin fun () ->
+    Source.add_virtual "bodyktype.sig"
+      "sig bodyktype.\ntype is_nil !A -> o.\ntype eq_it !A -> !A -> o.\ntype run o.\n" ;
+    Source.add_virtual "bodyktype.mod"
+      "module bodyktype.\nis_nil nil.\nrun :- is_nil X, pi y\\ eq_it X y => eq_it X y.\n" ;
+    ok [
+      "Specification \"bodyktype\"." ;
+      "Theorem t2 : {run} -> false." ;
+      "intros." ;
+    ] ;
+    assert_error_contains
+      (process_command "case H1.")
+      "Cannot fully infer the type of the program clause"
   end
 
 let tests = suite "thm" [
