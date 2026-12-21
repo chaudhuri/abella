@@ -1777,8 +1777,11 @@ let starts_with_hidden stmt x =
 let enlarge_for_induction env stmt x =
   let binders = spine_binders stmt in
   let named binder =
-    List.filter
-      (fun (b, tids) -> b = binder && List.mem_assoc x tids)
+    List.flatten_map
+      (fun (b, tids) ->
+        if b = binder then
+          List.filter (fun (id, _) -> id = x) tids
+        else [])
       binders
   in
   let forall_named = named Forall in
@@ -1793,8 +1796,7 @@ let enlarge_for_induction env stmt x =
     Result.error
       (Printf.sprintf "Ambiguous induction variable %s" x)
   else
-    let (_, tids) = List.hd forall_named in
-    let binder_ty = List.assoc x tids in
+    let (_, binder_ty) = List.hd forall_named in
     match observe_ty binder_ty with
     | Ty (_, Tycons (tname, _)) when Frame.get_inductive env tname <> None ->
         let pred_atom =

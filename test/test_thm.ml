@@ -2114,6 +2114,15 @@ let test_itype_soundness_negative () =
     assert_error_contains
       (process_command "case H1.")
       "Cannot fully infer the type of the program clause"
+  end ;
+  (* Duplicate binder names within a single forall are ambiguous *)
+  with_session begin fun () ->
+    setup_nat () ;
+    assert_ok (fst (process_command
+      "Theorem unsound_shadow : forall (x : nat) (x : tm), x = a -> false.")) ;
+    assert_error_contains
+      (process_command "induction on x.")
+      "Ambiguous induction variable x"
   end
 
 let tests = suite "thm" [
