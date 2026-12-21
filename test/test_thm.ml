@@ -1910,6 +1910,10 @@ let test_itype_soundness_positive () =
       "intros." ; "search." ;
       "Theorem list_mem_nat : member z (z :: nil)." ;
       "search." ;
+      "Type ok_t A." ;
+      "Type ok_p !A -> prop." ;
+      "Kind foo_it itype." ;
+      "Type ok_c foo_it." ;
     ]
   end
 
@@ -2029,6 +2033,24 @@ let test_itype_soundness_negative () =
     assert_error_contains
       (process_command "Define d : A -> !A -> prop by ; d X Y.")
       "both"
+  end ;
+  (* Unsealed constants returning an itype type variable !A *)
+  with_session begin fun () ->
+    setup_nat () ;
+    assert_error_contains (process_command "Type bogus !A.") "itype" ;
+    assert_error_contains (process_command "Type f nat -> !A.") "itype"
+  end ;
+  with_session begin fun () ->
+    ok ["Module M[!A]."] ;
+    assert_error_contains (process_command "Type bogus !A.") "itype"
+  end ;
+  with_session begin fun () ->
+    Source.add_virtual "badhead.sig"
+      "sig badhead.\ntype head list !A -> !A.\n" ;
+    Source.add_virtual "badhead.mod" "module badhead.\n" ;
+    assert_error_contains
+      (process_command "Specification \"badhead\".")
+      "itype"
   end
 
 let tests = suite "thm" [

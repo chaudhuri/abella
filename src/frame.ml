@@ -304,9 +304,13 @@ let matches_decl_ctor stack decl id pty =
   end decl.ctors
 
 let check_sealed_pty stack id pty =
-  match result_tycon_name pty.ty with
-  | None -> ()
-  | Some tname -> begin
+  match observe_ty pty.ty with
+  | Ty (_, Tygenvar v) when tyvar_base_knd v = KItype ->
+      failwithf
+        "Target type %s for %s has kind itype; constants may not \
+         return an itype type variable"
+        v id
+  | Ty (_, Tycons (tname, _)) -> begin
       match get_inductive stack tname with
       | None -> ()
       | Some decl ->
@@ -317,6 +321,7 @@ let check_sealed_pty stack id pty =
               tname id
               (String.concat ", " (List.map fst decl.ctors))
     end
+  | _ -> ()
 
 let check_sealed stack typarams id ty =
   check_sealed_pty stack id { vars = typarams ; ty }
