@@ -1362,7 +1362,7 @@ and exec_resolved_top frames input thm_id =
         end headers ;
         let frames =
           List.fold_left
-            (fun fr (id, knd) -> Frame.add_kind fr [id] knd)
+            (fun fr (id, knd) -> Frame.add_kind ~log:false fr [id] knd)
             frames headers
         in
         let decl = Prover.validate_inductive_type frames headers ctors in

@@ -1,0 +1,112 @@
+% Multiplication on natural numbers as a ternary inductive relation:
+% times A B C means that C is the product of A and B.
+
+Module NatTimes.
+  Import Module "NatDefs".
+  Import Module "NatPlus".
+
+  Define times : nat -> nat -> nat -> prop by
+  ; times z N z
+  ; times (s A) B C := exists D, times A B D /\ plus D B C.
+
+  Theorem times_zero_r : forall A, times A z z.
+  IH : induction on A. intros !X Hx. case Hx (keep).
+  - search.
+  - H1 => HT : apply IH to H1. search.
+
+  Theorem plus_rotate : forall E B C A D,
+    plus E B C -> plus C (s A) D ->
+      exists F, plus E A F /\ plus F (s B) D.
+  intros H1 H2.
+  !F HEAF : apply plus_total with A = E, B = A.
+  !X HBX HEX : apply plus_assoc to H1 H2.
+  Hsw : apply plus_swap_succ to HBX.
+  Hrot : apply plus_assoc_rev to HEAF Hsw.
+  HEq : apply plus_det_r to H3 HEX.
+  witness F. split.
+  - search.
+  - search.
+
+  Theorem times_step : forall A B C D,
+    times A B C -> plus C A D -> times A (s B) D.
+  IH : induction on 1. intros Ht Hp. case Ht.
+  - case Hp. search.
+  - Htprem => !F HF_SE HFD : apply plus_rotate to H1 Hp.
+    Hts : apply IH to Htprem HF_SE.
+    search.
+
+  Theorem times_total : forall A B, exists C, times A B C.
+  IH : induction on A. intros !X Hx. intros !Y.
+  case Hx (keep).
+  - witness z. search.
+  - H1 => HT : apply IH to H1 with B = B.
+    !E Hp : apply plus_total with A = C, B = B.
+    witness E. search.
+
+  Theorem times_comm : forall A B C, times A B C -> times B A C.
+  IH : induction on 1. intros H. case H.
+  - apply times_zero_r with A = B. search.
+  - Hprem => HcommA : apply IH to Hprem.
+    Hstep : apply times_step to HcommA H1. search.
+  % Unlike plus, multiplication is not uniquely invertible at zero:
+  % times z B z holds for every B.  The product itself is still unique
+  % given both factors.
+  Theorem times_det_r : forall A B C D,
+    times A B C -> times A B D -> C = D.
+  IH : induction on 1. intros H1 H2. case H1.
+  - case H2. search.
+  - H1prem => case H2.
+    H2prem => HEq : apply IH to H1prem H2prem.
+    HEq2 : apply plus_det_r to H3 H4. search.
+
+  Theorem plus4 : forall U B V C E F W BC D,
+    plus U B E -> plus V C F -> plus B C BC ->
+    plus U V W -> plus W BC D -> plus E F D.
+  intros HUB HVC HBC HUV HWBC.
+  !X HEVX HWBX : apply plus_add_rotate to HUB HUV.
+  !Y HXCY HEFY : apply plus_assoc_rev to HEVX HVC.
+  !Z HXCZ HWBCZ : apply plus_assoc_rev to HWBX HBC.
+  HEq1 : apply plus_det_r to HXCY HXCZ.
+  HEq2 : apply plus_det_r to HWBCZ HWBC.
+  search.
+
+  Theorem times_dist_plus : forall A B C BC D E F,
+    plus B C BC -> times A BC D -> times A B E -> times A C F ->
+      plus E F D.
+  IH : induction on A. intros !X Hx.
+  case Hx (keep).
+  - case H2. case H3. case H4. search.
+  - Hpos => case H2.
+    H2prem => case H3.
+    H3prem => case H4.
+    H4prem => HIH : apply IH to Hpos H1 H2prem H3prem H4prem.
+    apply plus4 to H6 H7 H1 HIH H5. search.
+
+  Theorem times_dist_plus_r : forall A B C AB ABC AC BC,
+    plus A B AB -> times AB C ABC -> times A C AC -> times B C BC ->
+      plus AC BC ABC.
+  intros Hplus HABC HAC HBC.
+  HCAB : apply times_comm to HABC.
+  HCA : apply times_comm to HAC.
+  HCB : apply times_comm to HBC.
+  apply times_dist_plus to Hplus HCAB HCA HCB. search.
+
+  Theorem times_assoc : forall A B C AB ABC,
+    times A B AB -> times AB C ABC ->
+      exists BC, times B C BC /\ times A BC ABC.
+  IH : induction on 1. intros HAB HABC. case HAB.
+  - case HABC. !BC HBC : apply times_total with A = B, B = C.
+    witness BC. search.
+  - HABprem => !BC HBC : apply times_total with A = B, B = C.
+    !X HCD : apply times_total with A = C, B = D.
+    HDC : apply times_comm to HCD.
+    HCAB : apply times_comm to HABC.
+    HCB : apply times_comm to HBC.
+    HDIST : apply times_dist_plus to H1 HCAB HCD HCB.
+    !BC0 HBC0 HA1BC0 : apply IH to HABprem HDC.
+    HEq : apply times_det_r to HBC HBC0.
+    witness BC. split.
+    * search.
+    * search.
+
+End NatTimes.

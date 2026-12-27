@@ -1,0 +1,7 @@
+% Natural numbers as an inductive type.
+
+Module NatDefs.
+  Inductive Type nat : itype by
+  ; z : nat
+  ; s : nat -> nat.
+End NatDefs.

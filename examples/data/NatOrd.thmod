@@ -1,0 +1,70 @@
+% Ordering on natural numbers: le is defined inductively and lt is
+% its strict counterpart.
+
+Module NatOrd.
+  Import Module "NatDefs".
+
+  Define le : nat -> nat -> prop by
+  ; le z N
+  ; le (s A) (s B) := le A B.
+
+  Define lt : nat -> nat -> prop by
+  ; lt z (s N)
+  ; lt (s A) (s B) := lt A B.
+
+  Theorem le_refl : forall A, le A A.
+  IH : induction on A. intros !X Hx. case Hx (keep).
+  - search.
+  - H1 => apply IH to H1. search.
+
+  Theorem le_succ : forall A B, le A B -> le A (s B).
+  IH : induction on 1. intros H. case H.
+  - search.
+  - Hprem => apply IH to Hprem. search.
+
+  Theorem le_succ_inv : forall A B, le (s A) B -> le A B.
+  IH : induction on 1. intros H. case H.
+  Hprem => apply le_succ to Hprem. search.
+
+  Theorem le_trans : forall A B C, le A B -> le B C -> le A C.
+  IH : induction on 1. intros H1 H2. case H1.
+  - search.
+  - Hprem => case H2.
+    Hprem2 => apply IH to Hprem Hprem2. search.
+
+  Theorem le_antisym : forall A B, le A B -> le B A -> A = B.
+  IH : induction on 1. intros H1 H2. case H1.
+  - case H2. search.
+  - Hprem => case H2.
+    Hprem2 => apply IH to Hprem Hprem2. search.
+
+  Theorem lt_trans : forall A B C, lt A B -> lt B C -> lt A C.
+  IH : induction on 1. intros H1 H2. case H1.
+  - case H2. search.
+  - Hprem => case H2.
+    Hprem2 => apply IH to Hprem Hprem2. search.
+
+  Theorem le_total : forall A B, le A B \/ le B A.
+  IH : induction on A. intros !X Hx.
+  intros !Y.
+  case Hx (keep).
+  - left. search.
+  - H1 => case B.
+    * right. search.
+    * B1 => Htot : apply IH to H1 with B = X2. case Htot.
+      + left. search.
+      + right. search.
+
+  Theorem trichotomy : forall A B, lt A B \/ (A = B \/ lt B A).
+  IH : induction on A. intros !X Hx. intros !Y.
+  case Hx (keep).
+  - case B.
+    * right. left. search.
+    * left. search.
+  - H1 => case B.
+    * right. right. search.
+    * B1 => Htot : apply IH to H1 with B = X2. case Htot.
+      + Hlt => left. search.
+      + right. left. search.
+      + Hlt2 => right. right. search.
+End NatOrd.
