@@ -110,4 +110,20 @@ Module NatTimes.
     * search.
     * search.
 
+  % One is the multiplicative identity on both sides.
+  Theorem times_one_l : forall A, times (s z) A A.
+  search.
+
+  Theorem times_one_r : forall A, times A (s z) A.
+  IH : induction on A. intros !X Hx. case Hx (keep).
+  - search.
+  - !P Hpred => Hprem : apply *IH to *Hpred. Hpz : apply plus_zero with A = P. apply plus_step to *Hpz. search.
+
+  % A product is zero only when a factor is zero.  The proof is by
+  % induction on the times derivation, using plus_eq_0 in the
+  % successor case; the zero-first-factor case is definitional.
+  Theorem times_eq_0 : forall A B, times A B z -> A = z \/ B = z.
+  IH : induction on 1. intros H. case H.
+  - left. search.
+  - Hprem Hplus => Hpz : apply plus_eq_0 to *Hplus. right. search.
 End NatTimes.

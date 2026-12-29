@@ -1,5 +1,8 @@
 % Ordering on natural numbers: le is defined inductively and lt is
-% its strict counterpart.
+% its strict counterpart.  Also no confusion for the constructors,
+% decidable order, zero least, strict-order laws, successor
+% monotonicity and reflection, and the relational min and max.
+% This module is independent of addition and multiplication.
 
 Module NatOrd.
   Import Module "NatDefs".
@@ -114,4 +117,263 @@ Module NatOrd.
   - Hle => left. apply le_succ_lt to *Hle. search.
   - Hnot => right. intros Hlt. Hle : apply lt_le_succ to *Hlt.
     apply Hnot to Hle.
+
+  % No confusion for the constructors z and s, and no cycles.
+
+  Theorem z_ne_s : forall A, z = s A -> false.
+  intros !X Heq. case Heq.
+
+  Theorem s_ne_z : forall A, s A = z -> false.
+  intros !X Heq. case Heq.
+
+  Theorem s_inj : forall A B, s A = s B -> A = B.
+  intros !X !Y Heq. case Heq. search.
+
+  Theorem n_ne_s_n : forall A, A = s A -> false.
+  intros !X Heq. case Heq.
+
+  % Decidable equality (nat_eq_dec) is in NatDefs.
+
+  % Zero is least, and zero is below every successor.
+
+  Theorem le_0_l : forall A, le z A.
+  intros !X. search.
+
+  Theorem le_0_r : forall A, le A z -> A = z.
+  intros !X Hle. case Hle. search.
+
+  Theorem nle_succ_0 : forall A, le (s A) z -> false.
+  intros !X Hle. case Hle.
+
+  Theorem lt_0_succ : forall A, lt z (s A).
+  intros !X. search.
+
+  Theorem nlt_0_r : forall A, lt A z -> false.
+  intros !X Hlt. case Hlt.
+
+  % Strict-order laws.
+
+  Theorem lt_irrefl : forall A, lt A A -> false.
+  IH : induction on A. intros !X Hx Hlt. case Hx (keep).
+  - case Hlt.
+  - Hpred => Hprem : case Hlt. apply *IH to *Hpred *Hprem.
+
+  Theorem lt_asymm : forall A B, lt A B -> lt B A -> false.
+  intros !X !Y Hlt1 Hlt2. Hcontra : apply lt_trans to *Hlt1 *Hlt2.
+  apply lt_irrefl to *Hcontra.
+
+  Theorem lt_not_eq : forall A B, lt A B -> A = B -> false.
+  intros !X !Y Hlt Heq. case Heq. apply lt_irrefl to *Hlt.
+
+  Theorem le_lt_trans : forall A B C, le A B -> lt B C -> lt A C.
+  IH : induction on 2. intros Hle Hlt. case Hlt.
+  - case Hle. search.
+  - Hprem => case Hle.
+    + search.
+    + Hprem2 => apply *IH to *Hprem2 *Hprem. search.
+
+  Theorem lt_le_trans : forall A B C, lt A B -> le B C -> lt A C.
+  IH : induction on 1. intros Hlt Hle. case Hlt.
+  - case Hle. search.
+  - Hprem => case Hle.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
+
+  % Successor monotonicity and reflection.
+
+  Theorem succ_le_mono : forall A B, le A B -> le (s A) (s B).
+  intros !X !Y Hle. search.
+
+  Theorem succ_lt_mono : forall A B, lt A B -> lt (s A) (s B).
+  intros !X !Y Hlt. search.
+
+  Theorem lt_succ_r : forall A B, lt A (s B) -> le A B.
+  intros !X !Y Hlt. Hle : apply lt_le_succ to *Hlt. case Hle. search.
+
+  Theorem not_eq_lt : forall (A:nat) B, (A = B -> false) -> lt A B \/ lt B A.
+  intros !X !Y Hneq. Htot : apply le_total with A = X, B = Y. case Htot.
+  - Hle => Hdec : apply le_lt_or_eq to *Hle. case Hdec.
+    + Hlt2 => left. search.
+    + apply Hneq to _.
+  - Hle2 => Hdec2 : apply le_lt_or_eq to *Hle2. case Hdec2.
+    + Hlt3 => right. search.
+    + apply Hneq to _.
+
+  Theorem le_succ_r : forall A B, le A (s B) -> le A B \/ A = s B.
+  intros !X !Y Hle. Hdec : apply le_lt_or_eq to *Hle. case Hdec.
+  - Hlt => left. apply lt_succ_r to *Hlt. search.
+  - Heq => right. search.
+
+  Theorem le_total_lt : forall A B, le A B \/ lt B A.
+  intros !X !Y. Htot : apply le_total with A = X, B = Y. case Htot.
+  - Hle => left. search.
+  - Hle2 => Hdec : apply le_lt_or_eq to *Hle2. case Hdec.
+    + Hlt => right. search.
+    + Heq => left. backchain le_refl.
+
+  % Relational min and max, defined by recursion on both arguments:
+  % min A B C means C is the smaller of A and B, and similarly for max.
+
+  Define min : nat -> nat -> nat -> prop by
+  ; min z B z
+  ; min (s A) z z
+  ; min (s A) (s B) (s C) := min A B C.
+
+  Define max : nat -> nat -> nat -> prop by
+  ; max z B B
+  ; max (s A) z (s A)
+  ; max (s A) (s B) (s C) := max A B C.
+
+  Theorem min_det : forall A B C D, min A B C -> min A B D -> C = D.
+  IH : induction on 1. intros Hmin1 Hmin2. case Hmin1.
+  - case Hmin2. search.
+  - case Hmin2. search.
+  - Hprem => case Hmin2.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
+
+  Theorem max_det : forall A B C D, max A B C -> max A B D -> C = D.
+  IH : induction on 1. intros Hmax1 Hmax2. case Hmax1.
+  - case Hmax2. search.
+  - case Hmax2. search.
+  - Hprem => case Hmax2.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
+
+  Theorem min_le_l : forall A B C, min A B C -> le C A.
+  IH : induction on 1. intros Hmin. case Hmin.
+  - search.
+  - search.
+  - Hprem => apply *IH to *Hprem. search.
+
+  Theorem min_le_r : forall A B C, min A B C -> le C B.
+  IH : induction on 1. intros Hmin. case Hmin.
+  - search.
+  - search.
+  - Hprem => apply *IH to *Hprem. search.
+
+  Theorem le_max_l : forall A B C, max A B C -> le A C.
+  IH : induction on 1. intros Hmax. case Hmax.
+  - search.
+  - backchain le_refl.
+  - Hprem => apply *IH to *Hprem. search.
+
+  Theorem le_max_r : forall A B C, max A B C -> le B C.
+  IH : induction on 1. intros Hmax. case Hmax.
+  - backchain le_refl.
+  - search.
+  - Hprem => apply *IH to *Hprem. search.
+
+  Theorem min_l : forall A B, le A B -> min A B A.
+  IH : induction on A. intros !X !Y Hx Hle. case Hx (keep).
+  - search.
+  - Hpred => case Hle.
+    Hprem => apply *IH to *Hpred *Hprem. search.
+
+  Theorem min_r : forall A B, le B A -> min A B B.
+  IH : induction on A. intros !X !Y Hx Hle. case Hx (keep).
+  - case Hle. search.
+  - Hpred => case Hle.
+    + search.
+    + Hprem => apply *IH to *Hpred *Hprem. search.
+
+  Theorem max_l : forall A B, le B A -> max A B A.
+  IH : induction on A. intros !X !Y Hx Hle. case Hx (keep).
+  - case Hle. search.
+  - Hpred => case Hle.
+    + search.
+    + Hprem => apply *IH to *Hpred *Hprem. search.
+
+  Theorem max_r : forall A B, le A B -> max A B B.
+  IH : induction on A. intros !X !Y Hx Hle. case Hx (keep).
+  - search.
+  - Hpred => case Hle.
+    Hprem => apply *IH to *Hpred *Hprem. search.
+
+  Theorem min_total : forall A B, exists C, min A B C.
+  intros !X !Y. Htot : apply le_total with A = X, B = Y. case Htot.
+  - HAB => Hmin : apply min_l to *HAB. witness X. search.
+  - HBA => Hmin : apply min_r to *HBA. witness Y. search.
+
+  Theorem max_total : forall A B, exists C, max A B C.
+  intros !X !Y. Htot : apply le_total with A = X, B = Y. case Htot.
+  - HAB => Hmax : apply max_r to *HAB. witness Y. search.
+  - HBA => Hmax : apply max_l to *HBA. witness X. search.
+
+  Theorem min_comm : forall A B C, min A B C -> min B A C.
+  IH : induction on A. intros !X !Y !Z Hx Hmin. case Hx (keep).
+  - case Hmin. case Y.
+    + search.
+    + search.
+  - Hpred => case Hmin.
+    + search.
+    + Hprem => apply *IH to *Hpred *Hprem. search.
+
+  Theorem max_comm : forall A B C, max A B C -> max B A C.
+  IH : induction on A. intros !X !Y !Z Hx Hmax. case Hx (keep).
+  - case Hmax. case Y.
+    + search.
+    + search.
+  - Hpred => case Hmax.
+    + search.
+    + Hprem => apply *IH to *Hpred *Hprem. search.
+
+  Theorem min_id : forall A, min A A A.
+  IH : induction on A. intros !X Hx. case Hx (keep).
+  - search.
+  - Hpred => apply *IH to *Hpred. search.
+
+  Theorem max_id : forall A, max A A A.
+  IH : induction on A. intros !X Hx. case Hx (keep).
+  - search.
+  - Hpred => apply *IH to *Hpred. search.
+
+  Theorem min_0_l : forall B, min z B z.
+  intros !X. search.
+
+  Theorem min_0_r : forall A, min A z z.
+  IH : induction on A. intros !X Hx. case Hx (keep).
+  - search.
+  - Hpred => search.
+
+  Theorem max_0_l : forall B, max z B B.
+  intros !X. search.
+
+  Theorem max_0_r : forall A, max A z A.
+  IH : induction on A. intros !X Hx. case Hx (keep).
+  - search.
+  - Hpred => search.
+
+  Theorem le_min : forall A B C, le C A -> le C B ->
+    exists D, min A B D /\ le C D.
+  intros !X !Y !Z HCA HCB. Htot : apply le_total with A = X, B = Y. case Htot.
+  - HAB => Hmin : apply min_l to *HAB. witness X. split.
+    + search.
+    + search.
+  - HBA => Hmin : apply min_r to *HBA. witness Y. split.
+    + search.
+    + search.
+
+  Theorem max_le : forall A B C, le A C -> le B C ->
+    exists D, max A B D /\ le D C.
+  intros !X !Y !Z HCA HCB. Htot : apply le_total with A = X, B = Y. case Htot.
+  - HAB => Hmax : apply max_r to *HAB. witness Y. split.
+    + search.
+    + HleMax : apply le_max_r to *Hmax. apply le_trans to *HleMax *HCB. search.
+  - HBA => Hmax : apply max_l to *HBA. witness X. split.
+    + search.
+    + HleMax : apply le_max_l to *Hmax. apply le_trans to *HleMax *HCA. search.
+
+  Theorem min_case : forall A B C, min A B C -> C = A \/ C = B.
+  IH : induction on 1. intros Hmin. case Hmin.
+  - left. search.
+  - right. search.
+  - Hprem => Hcase : apply *IH to *Hprem. case Hcase.
+    + Heq => left. search.
+    + Heq => right. search.
+
+  Theorem max_case : forall A B C, max A B C -> C = A \/ C = B.
+  IH : induction on 1. intros Hmax. case Hmax.
+  - right. search.
+  - left. search.
+  - Hprem => Hcase : apply *IH to *Hprem. case Hcase.
+    + Heq => left. search.
+    + Heq => right. search.
 End NatOrd.

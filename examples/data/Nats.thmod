@@ -1,9 +1,10 @@
 % Combined natural-number theory: imports the definitions of nat and
-% its order, addition, and multiplication anonymously.
+% its order, addition, multiplication, and subtraction anonymously.
 
 Module Nats.
   Import Module "NatDefs".
   Import Module "NatOrd".
   Import Module "NatPlus".
   Import Module "NatTimes".
+  Import Module "NatMinus".
 End Nats.

@@ -1,0 +1,133 @@
+% Truncated subtraction on natural numbers as a ternary inductive
+% relation: sub A B C means that C is A minus B, truncated at zero
+% (so the result is zero whenever B is at least A).  The clauses are
+%
+%   sub N z N
+%   sub z (s B) z
+%   sub (s A) (s B) C := sub A B C
+%
+% which define subtracting zero on the right, the explicit
+% zero-minuend (truncation) case sub z (s B) z, and
+% (s A) - (s B) = A - B directly; the diagonal and other
+% consequences are proved below by induction and case analysis
+% on derivations.
+
+Module NatMinus.
+  Import Module "NatDefs".
+  Import Module "NatPlus".
+  Import Module "NatOrd".
+
+  Define sub : nat -> nat -> nat -> prop by
+  ; sub N z N
+  ; sub z (s B) z
+  ; sub (s A) (s B) C := sub A B C.
+
+  % Subtracting zero on the right is the identity (definitional).
+  Theorem sub_zero_r : forall A, sub A z A.
+  search.
+
+  % Successor-successor recursion (definitional second clause).
+  Theorem sub_succ_succ : forall A B C,
+    sub A B C -> sub (s A) (s B) C.
+  IH : induction on 1. intros H. case H.
+  - search.
+  - search.
+  - Hprem => apply *IH to *Hprem. search.
+
+  % Subtracting a number from itself yields zero.
+  Theorem sub_diag : forall A, sub A A z.
+  IH : induction on A. intros !X Hx. case Hx (keep).
+  - search.
+  - !P Hpred => Hprem : apply *IH to *Hpred. search.
+
+  % Subtracting from zero yields zero: the base case is sub z z z
+  % (first clause) and the successor case is the second clause.
+  Theorem sub_zero_l : forall B, sub z B z.
+  IH : induction on B. intros !X Hx. case Hx (keep).
+  - search.
+  - !P Hpred => search.
+
+  Theorem sub_zero_succ : forall B, sub z (s B) z.
+  search.
+
+  Theorem sub_succ_zero : forall A, sub (s A) z (s A).
+  search.
+
+  % Existence: every subtraction has a result.
+  Theorem sub_total : forall A B, exists C, sub A B C.
+  IH : induction on A. intros !X Hx. intros !Y.
+  case Hx (keep).
+  - witness z. apply sub_zero_l with B = B. search.
+  - Hpred => case B.
+    * search.
+    * !Q Hpred2 => !C : apply *IH to *Hpred with B = Q. witness C. search.
+
+  % Determinism: the result of a subtraction is unique.
+  Theorem sub_det_r : forall A B C D,
+    sub A B C -> sub A B D -> C = D.
+  IH : induction on 1. intros HsubABC HsubABD. case HsubABC.
+  - case HsubABD. search.
+  - case HsubABD. search.
+  - Hprem => case HsubABD.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
+
+  % Reflection of the successor-successor clause.
+  Theorem sub_succ_inv : forall A B C,
+    sub (s A) (s B) C -> sub A B C.
+  intros H. case H. search.
+
+  % Adding back the subtrahend recovers the minuend: if plus B C A
+  % then sub A B C.  Induction on the plus derivation.
+  Theorem sub_add_cancel : forall A B C,
+    plus B C A -> sub A B C.
+  IH : induction on 1. intros H. case H.
+  - search.
+  - Hprem => apply *IH to *Hprem. search.
+
+  % If A = B + C (as a plus fact), subtracting B from A gives C.
+  Theorem add_sub : forall B C A,
+    plus B C A -> sub A B C.
+  intros Hplus.
+  apply sub_add_cancel to *Hplus. search.
+
+  Theorem add_sub_cancel_r : forall N M A,
+    plus N M A -> sub A M N.
+  intros Hplus.
+  Hcomm : apply plus_comm to *Hplus.
+  apply add_sub to *Hcomm. search.
+
+  % (A + B) - B = A, relationally.
+  Theorem plus_sub_cancel_r : forall A B AB,
+    plus A B AB -> sub AB B A.
+  intros Hplus.
+  apply add_sub_cancel_r to *Hplus. search.
+
+  % (A + B) - A = B, relationally.
+  Theorem plus_sub_cancel_l : forall A B AB,
+    plus A B AB -> sub AB A B.
+  intros Hplus.
+  apply add_sub to *Hplus. search.
+
+  % Forward direction (proved instead as sub_add_cancel above):
+  % plus B C A -> sub A B C.  The converse needs B <= A, which is
+  % plus_le below; the direct sub -> plus form is false at the
+  % truncation clause (sub z (s B) z with plus (s B) z _ = s B /= z),
+  % so it is not claimed.
+
+  % The subtrahend never exceeds a sum it participates in.
+  Theorem plus_le : forall B C A, plus B C A -> le B A.
+  IH : induction on 1. intros H. case H.
+  - search.
+  - Hprem => apply *IH to *Hprem. search.
+
+  % Cancellation for truncated subtraction away from zero is
+  % sub_det_r (result uniqueness) together with add_sub /
+  % plus_sub_cancel above ((n+m)-m = n).  Uniqueness of the
+  % subtrahend fails at truncation (e.g. sub z z z and
+  % sub z (s z) z both hold), so no such lemma is claimed.
+
+  % Determinism in the minuend is false at zero (both sub z z z and
+  % sub (s z) (s z) z hold), so the uniqueness claimed here is
+  % sub_det_r (uniqueness of the result).  Uniqueness of the
+  % subtrahend likewise fails at truncation and is not claimed.
+End NatMinus.
