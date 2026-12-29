@@ -15,43 +15,43 @@ Module NatOrd.
   Theorem le_refl : forall A, le A A.
   IH : induction on A. intros !X Hx. case Hx (keep).
   - search.
-  - H1 => apply IH to H1. search.
+  - Hpred => apply *IH to *Hpred. search.
 
   Theorem le_succ : forall A B, le A B -> le A (s B).
   IH : induction on 1. intros H. case H.
   - search.
-  - Hprem => apply IH to Hprem. search.
+  - Hprem => apply *IH to *Hprem. search.
 
   Theorem le_succ_inv : forall A B, le (s A) B -> le A B.
   IH : induction on 1. intros H. case H.
-  Hprem => apply le_succ to Hprem. search.
+  Hprem => apply le_succ to *Hprem. search.
 
   Theorem le_trans : forall A B C, le A B -> le B C -> le A C.
-  IH : induction on 1. intros H1 H2. case H1.
+  IH : induction on 1. intros HleAB HleBC. case HleAB.
   - search.
-  - Hprem => case H2.
-    Hprem2 => apply IH to Hprem Hprem2. search.
+  - Hprem => case HleBC.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
 
   Theorem le_antisym : forall A B, le A B -> le B A -> A = B.
-  IH : induction on 1. intros H1 H2. case H1.
-  - case H2. search.
-  - Hprem => case H2.
-    Hprem2 => apply IH to Hprem Hprem2. search.
+  IH : induction on 1. intros HleAB HleBA. case HleAB.
+  - case HleBA. search.
+  - Hprem => case HleBA.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
 
   Theorem lt_trans : forall A B C, lt A B -> lt B C -> lt A C.
-  IH : induction on 1. intros H1 H2. case H1.
-  - case H2. search.
-  - Hprem => case H2.
-    Hprem2 => apply IH to Hprem Hprem2. search.
+  IH : induction on 1. intros HltAB HltBC. case HltAB.
+  - case HltBC. search.
+  - Hprem => case HltBC.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
 
   Theorem le_total : forall A B, le A B \/ le B A.
   IH : induction on A. intros !X Hx.
   intros !Y.
   case Hx (keep).
   - left. search.
-  - H1 => case B.
+  - Hpred => case B.
     * right. search.
-    * B1 => Htot : apply IH to H1 with B = X2. case Htot.
+    * !Bpred => Htot : apply *IH to *Hpred with B = Bpred. case Htot.
       + left. search.
       + right. search.
 
@@ -61,10 +61,10 @@ Module NatOrd.
   - case B.
     * right. left. search.
     * left. search.
-  - H1 => case B.
+  - Hpred => case B.
     * right. right. search.
-    * B1 => Htot : apply IH to H1 with B = X2. case Htot.
-      + Hlt => left. search.
+    * !Bpred => Htot : apply *IH to *Hpred with B = Bpred. case Htot.
+      + left. search.
       + right. left. search.
-      + Hlt2 => right. right. search.
+      + right. right. search.
 End NatOrd.

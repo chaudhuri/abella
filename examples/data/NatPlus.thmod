@@ -11,17 +11,17 @@ Module NatPlus.
   Theorem plus_zero : forall A, plus A z A.
   IH : induction on A. intros !X Hx. case Hx (keep).
   - search.
-  - H1 => apply IH to H1. search.
+  - Hpred => apply *IH to *Hpred. search.
 
   Theorem plus_step : forall A B C, plus A B C -> plus A (s B) (s C).
   IH : induction on 1. intros H. case H.
   - search.
-  - Hprem => apply IH to Hprem. search.
+  - Hprem => apply *IH to *Hprem. search.
 
   Theorem plus_comm : forall A B C, plus A B C -> plus B A C.
   IH : induction on 1. intros H. case H.
   - apply plus_zero with A = B. search.
-  - Hprem => HBA : apply IH to Hprem. apply plus_step to HBA. search.
+  - Hprem => HBA : apply *IH to *Hprem. apply plus_step to *HBA. search.
 
   Theorem plus_assoc : forall A B C AB ABC,
     plus A B AB -> plus AB C ABC ->
@@ -29,28 +29,28 @@ Module NatPlus.
   IH : induction on 1. intros HAB HABC. case HAB.
   - search.
   - HABpred => HABCpred : case HABC.
-    apply IH to HABpred HABCpred. search.
+    apply *IH to *HABpred *HABCpred. search.
 
   Theorem plus_assoc_rev : forall A B C AB BC,
     plus A B AB -> plus B C BC ->
       exists ABC, plus AB C ABC /\ plus A BC ABC.
   IH : induction on 1. intros HAB HBC. case HAB.
   - search.
-  - HABpred => apply IH to HABpred HBC. search.
+  - HABpred => apply *IH to *HABpred *HBC. search.
 
   Theorem plus_swap_succ : forall A B C,
     plus A (s B) C -> plus B (s A) C.
   IH : induction on 1. intros H. case H.
-  - apply plus_zero with A = B. apply plus_step to H1. search.
-  - Hprem => Hswap : apply IH to Hprem. apply plus_step to Hswap. search.
+  - Hz : apply plus_zero with A = B. apply plus_step to *Hz. search.
+  - Hprem => Hswap : apply *IH to *Hprem. apply plus_step to *Hswap. search.
 
   Theorem plus_add_rotate : forall U B V E W,
     plus U B E -> plus U V W ->
       exists X, plus E V X /\ plus W B X.
   intros HUB HUV.
-  HUVc : apply plus_comm to HUV.
-  !X HWBX HVEX : apply plus_assoc_rev to HUVc HUB.
-  HEVX : apply plus_comm to HVEX.
+  HUVc : apply plus_comm to *HUV.
+  !X _ HVEX : apply plus_assoc_rev to *HUVc *HUB.
+  apply plus_comm to *HVEX.
   witness X. split.
   - search.
   - search.
@@ -59,28 +59,28 @@ Module NatPlus.
   IH : induction on A. intros !X Hx. intros !Y.
   case Hx (keep).
   - witness B. search.
-  - H1 => HT : apply IH to H1 with B = B. witness (s C). search.
+  - Hpred => !C : apply *IH to *Hpred with B = B. witness (s C). search.
 
   % Determinism in each argument: the remaining argument is unique
   % whenever any two of the three are fixed.
   Theorem plus_det_r : forall A B C D,
     plus A B C -> plus A B D -> C = D.
-  IH : induction on 1. intros H1 H2. case H1.
-  - case H2. search.
-  - Hprem => case H2.
-    Hprem2 => apply IH to Hprem Hprem2. search.
+  IH : induction on 1. intros HplusABC HplusABD. case HplusABC.
+  - case HplusABD. search.
+  - Hprem => case HplusABD.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
 
   Theorem plus_det_2 : forall A B D C,
     plus A B C -> plus A D C -> B = D.
-  IH : induction on 1. intros H1 H2. case H1.
-  - case H2. search.
-  - Hprem => case H2.
-    Hprem2 => apply IH to Hprem Hprem2. search.
+  IH : induction on 1. intros HplusABC HplusADC. case HplusABC.
+  - case HplusADC. search.
+  - Hprem => case HplusADC.
+    Hprem2 => apply *IH to *Hprem *Hprem2. search.
 
   Theorem plus_det_1 : forall A E B C,
     plus A B C -> plus E B C -> A = E.
-  intros H1 H2.
-  H1' : apply plus_comm to H1.
-  H2' : apply plus_comm to H2.
-  apply plus_det_2 to H1' H2'. search.
+  intros HplusABC HplusEBC.
+  HplusBAC : apply plus_comm to *HplusABC.
+  HplusBEC : apply plus_comm to *HplusEBC.
+  apply plus_det_2 to *HplusBAC *HplusBEC. search.
 End NatPlus.
