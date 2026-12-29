@@ -4,4 +4,17 @@ Module NatDefs.
   Inductive Type nat : itype by
   ; z : nat
   ; s : nat -> nat.
+
+  Theorem nat_eq_dec : forall (A:nat) B, A = B \/ (A = B -> false).
+  IH : induction on A. intros !X Hx.
+  case Hx (keep).
+  - case B.
+    + left. search.
+    + !Bpred => right. intros Heq. case Heq.
+  - Hpred => case B.
+    + right. intros Heq. case Heq.
+    + !Bpred => Hdec : apply *IH to *Hpred with B = Bpred. case Hdec.
+      * Heq => left. search.
+      * Hnot => right. intros Heq. case Heq.
+        apply Hnot to _.
 End NatDefs.

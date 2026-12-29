@@ -67,4 +67,51 @@ Module NatOrd.
       + left. search.
       + right. left. search.
       + right. right. search.
+
+  Theorem lt_le_succ : forall A B, lt A B -> le (s A) B.
+  IH : induction on 1. intros Hlt. case Hlt.
+  - search.
+  - Hprem => apply *IH to *Hprem. search.
+
+  Theorem le_succ_lt : forall A B, le (s A) B -> lt A B.
+  IH : induction on A. intros !X !B Hx Hle.
+  case Hx (keep).
+  - case Hle. search.
+  - Hpred => case Hle.
+    Hprem => apply *IH to *Hpred *Hprem. search.
+
+  Theorem le_lt_or_eq : forall A B, le A B -> lt A B \/ A = B.
+  IH : induction on 1. intros Hle. case Hle.
+  - case B.
+    + right. search.
+    + left. search.
+  - Hprem => Hdec : apply *IH to *Hprem. case Hdec.
+    + Hlt => left. search.
+    + Heq => right. search.
+
+  Theorem lt_or_eq_le : forall A B, (lt A B \/ A = B) -> le A B.
+  intros H.
+  case H.
+  - Hlt => Hle : apply lt_le_succ to *Hlt.
+    apply le_succ_inv to *Hle. search.
+  - backchain le_refl.
+
+  Theorem le_dec : forall A B, le A B \/ (le A B -> false).
+  IH : induction on A. intros !X Hx.
+  case Hx (keep).
+  - left. search.
+  - Hpred => case B.
+    + right. intros Hle. case Hle.
+    + !Bpred => Hdec : apply *IH to *Hpred with B = Bpred. case Hdec.
+      * left. search.
+      * Hnot => right. intros Hle. case Hle.
+        Hprem => apply Hnot to Hprem.
+
+  Theorem lt_dec : forall A B, lt A B \/ (lt A B -> false).
+  intros.
+  Hdec : apply le_dec with A = s A, B = B.
+  case Hdec.
+  - Hle => left. apply le_succ_lt to *Hle. search.
+  - Hnot => right. intros Hlt. Hle : apply lt_le_succ to *Hlt.
+    apply Hnot to Hle.
 End NatOrd.

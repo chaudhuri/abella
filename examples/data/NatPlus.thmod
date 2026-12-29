@@ -83,4 +83,18 @@ Module NatPlus.
   HplusBAC : apply plus_comm to *HplusABC.
   HplusBEC : apply plus_comm to *HplusEBC.
   apply plus_det_2 to *HplusBAC *HplusBEC. search.
+
+  Theorem plus_dec : forall A B C, plus A B C \/ (plus A B C -> false).
+  IH : induction on A. intros !X Hx.
+  case Hx (keep).
+  - Hdec : apply nat_eq_dec with A = B, B = C. case Hdec.
+    + left. search.
+    + Hneq => right. intros Hp. case Hp.
+      apply Hneq to _.
+  - Hpred => case C.
+    + right. intros Hp. case Hp.
+    + !Cpred => Hdec : apply *IH to *Hpred with B = B, C = Cpred. case Hdec.
+      * left. search.
+      * Hnot => right. intros Hp. case Hp.
+        Hprem => apply Hnot to Hprem.
 End NatPlus.
