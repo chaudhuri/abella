@@ -21,6 +21,10 @@ Changes in 2.1.1-dev from 2.1.0.2
   (`Theorem first : ..., second : ... .`) that prove the conjunction of
   their declarations and install each statement as a separate theorem
   without a joined name or `Split` command.
+* Added `abella_lint` (`bin/abella_lint.exe`), a linter that checks that
+  toplevel commands are preceded by a blank line (comments do not count)
+  and that module headers and ends are separated from module bodies by
+  blank lines.
 
 ### Changes
 
