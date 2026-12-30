@@ -1,5 +1,7 @@
-% Combined list theory: imports list append, permutation, and
-% nominal pruning for member anonymously.
+% Everything about lists in one place: appending them,
+% permuting them, and a fact about names (nominals) in
+% lists. This file simply imports the files below, so all
+% of it can be used directly here.
 
 Module Lists.
 

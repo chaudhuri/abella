@@ -1,16 +1,6 @@
-% Permutations of lists over the builtin list type.
-%
-% adj K E L means that L is obtained from K by inserting the
-% element E somewhere in K (at the head, or deeper in the tail).
-% perm is then defined by recursion on the lists: the empty list
-% permutes with itself, and two non-empty lists permute when they
-% are obtained by inserting a common element E into two lists
-% K1 and K2 that already permute with each other.  Stripping off
-% such a common inserted element at each step, perm L1 L2 holds
-% exactly when L2 can be obtained from L1 by reordering its
-% elements.  perm is an equivalence relation: it is reflexive
-% (perm_refl), symmetric (perm_sym), and transitive (perm_trans,
-% via the helper lemmas below).
+% Permutations of lists: perm L1 L2 means that L2 is L1 with
+% its elements rearranged. (adj K E L, used in the definition
+% of perm below, means that L is K with E inserted somewhere.)
 
 Module ListPerm.
 
@@ -33,8 +23,6 @@ Module ListPerm.
   - search.
   - Hadj1 Hadj2 HpermSub => HpermRev : apply *IH to *HpermSub. search.
 
-  % Swapping the order of two successive insertions: inserting E
-  % and then F into J can be done by inserting F first and then E.
   Theorem perm_adj_swap[!A] : forall (E F : !A) (J K L : list !A),
     adj J E K -> adj K F L -> exists U, adj J F U /\ adj U E L.
   IH : induction on 2. intros Hadj1 Hadj2. case Hadj2.
@@ -61,18 +49,14 @@ Module ListPerm.
   - HadjSwap => Hcons : apply *IH to *HpermSub.
     Hswap : apply perm_adj_swap to *Hcons *Hadj1. search.
 
-  Theorem perm_trans_lem[!A] : forall (J K L : list !A),
-    perm J K -> perm K L -> perm J L.
-  IH : induction on K. intros !J !K !L Hk Hperm1 Hperm2. case Hk (keep).
+  Theorem perm_trans[!A] : forall (L1 L2 L3 : list !A),
+    perm L1 L2 -> perm L2 L3 -> perm L1 L3.
+  IH : induction on L2. intros !L1 !L2 !L3 Hk Hperm1 Hperm2. case Hk (keep).
   - case Hperm1.
     + search.
     + HadjA HadjB HpermSubC => case HadjB.
   - Hktail => HadjSub1Final HpermSub1Final : apply perm_cons_2 to *Hperm1.
     HadjSub2Final HpermSub2Final : apply perm_cons_1 to *Hperm2.
     HpermFinal : apply *IH to *Hktail *HpermSub1Final *HpermSub2Final. search.
-
-  Theorem perm_trans[!A] : forall (L1 L2 L3 : list !A),
-    perm L1 L2 -> perm L2 L3 -> perm L1 L3.
-  intros Hperm1 Hperm2. backchain perm_trans_lem with K = L2.
 
 End ListPerm.

@@ -1,4 +1,6 @@
-% Nominal pruning for the builtin member predicate on lists.
+% A principle about nominals (names) in lists, for the
+% built-in member relation.
+
 Module ListPrune.
 
   Theorem member_prune[A,!B] : forall (E : A -> !B) (L : list !B), nabla (x : A),

@@ -1,8 +1,6 @@
-% Append on lists: the monoid laws (nil is a two-sided identity and
-% append is associative) and everything membership needs: elements of
-% either factor occur in the sum, and every element of the sum comes
-% from one of the factors.  Append is not commutative, so no
-% commutativity law is stated.
+% Appending two lists: append A B C means that C is A followed
+% by B. Append is not commutative, so there is no commutativity
+% theorem below.
 
 Module ListAppend.
 
