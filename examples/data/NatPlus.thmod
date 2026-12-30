@@ -1,5 +1,5 @@
-% Addition on natural numbers as a ternary inductive relation:
-% plus A B C means that C is the sum of A and B.
+% Addition on the natural numbers: plus A B C means that C
+% is A + B.
 
 Module NatPlus.
   Import Module "NatDefs".
@@ -61,8 +61,9 @@ Module NatPlus.
   - witness B. search.
   - Hpred => !C : apply *IH to *Hpred with B = B. witness (s C). search.
 
-  % Determinism in each argument: the remaining argument is unique
-  % whenever any two of the three are fixed.
+  % Addition has no ambiguity: once any two of the three numbers
+  % are fixed, the third is determined. These three theorems
+  % cover each case in turn.
   Theorem plus_det_r : forall A B C D,
     plus A B C -> plus A B D -> C = D.
   IH : induction on 1. intros HplusABC HplusABD. case HplusABC.
@@ -84,8 +85,10 @@ Module NatPlus.
   HplusBEC : apply plus_comm to *HplusEBC.
   apply plus_det_2 to *HplusBAC *HplusBEC. search.
 
-  % Cancellation: a common summand can be removed.  These are the
-  % relational forms of (+)-cancellation (add_cancel_l/r).
+  % A number that is added to both sides can be cancelled: if
+  % adding P to N and adding P to M give the same answer, then
+  % N and M must have been equal already (and likewise when P
+  % is added on the other side).
   Theorem plus_cancel_l : forall P N M C,
     plus P N C -> plus P M C -> N = M.
   intros HplusPNC HplusPMC.
@@ -98,23 +101,17 @@ Module NatPlus.
   HplusPMC : apply plus_comm to *HplusMPC.
   apply plus_det_2 to *HplusPNC *HplusPMC. search.
 
-  % A sum is zero only when both summands are zero.
   Theorem plus_eq_0 : forall A B, plus A B z -> A = z /\ B = z.
   intros Hplus.
   case Hplus.
   split. search. search.
 
-  % Successor on both summands steps the sum by two.
   Theorem plus_succ_succ : forall A B C,
     plus A B C -> plus (s A) (s B) (s (s C)).
   IH : induction on 1. intros H. case H.
   - search.
   - Hprem => apply *IH to *Hprem. search.
 
-  % Successor on the second summand is reflected in the sum: if
-  % plus A (s B) (s C) then plus A B C.  The proof uses plus_comm
-  % to move the successor to the first summand, then case analysis
-  % on that derivation.
   Theorem plus_succ_r_inv : forall A B C,
     plus A (s B) (s C) -> plus A B C.
   intros H.
@@ -122,8 +119,6 @@ Module NatPlus.
   case Hcomm.
   Hprem => apply plus_comm to *Hprem. search.
 
-  % Decidability of plus: for fixed A, B, C either plus A B C holds
-  % or it does not.
   Theorem plus_dec : forall A B C, plus A B C \/ (plus A B C -> false).
   IH : induction on A. intros !X Hx.
   case Hx (keep).

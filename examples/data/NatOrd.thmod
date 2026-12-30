@@ -1,8 +1,12 @@
-% Ordering on natural numbers: le is defined inductively and lt is
-% its strict counterpart.  Also no confusion for the constructors,
-% decidable order, zero least, strict-order laws, successor
-% monotonicity and reflection, and the relational min and max.
-% This module is independent of addition and multiplication.
+% Ordering the natural numbers. This file defines le (less than
+% or equal to) and lt (strictly less than), and proves the basic
+% facts about them: any two numbers can be compared, comparisons
+% can always be decided, zero comes first, growing both numbers
+% by one keeps their order, comparisons against a successor can
+% be unwound one step, and zero and successor are never confused
+% with each other. It also defines the smaller and larger of two
+% numbers (min and max). Nothing in this file needs addition or
+% multiplication.
 
 Module NatOrd.
   Import Module "NatDefs".
@@ -118,7 +122,9 @@ Module NatOrd.
   - Hnot => right. intros Hlt. Hle : apply lt_le_succ to *Hlt.
     apply Hnot to Hle.
 
-  % No confusion for the constructors z and s, and no cycles.
+  % Zero never equals a successor, a successor never equals zero,
+  % equal successors come from equal numbers, and no number
+  % equals the number obtained by adding one to it.
 
   Theorem z_ne_s : forall A, z = s A -> false.
   intros !X Heq. case Heq.
@@ -132,9 +138,11 @@ Module NatOrd.
   Theorem n_ne_s_n : forall A, A = s A -> false.
   intros !X Heq. case Heq.
 
-  % Decidable equality (nat_eq_dec) is in NatDefs.
+  % For completeness: deciding whether two numbers are equal
+  % (the theorem nat_eq_dec) is proved in NatDefs, not here.
 
-  % Zero is least, and zero is below every successor.
+  % How zero compares with other numbers: it is less than or
+  % equal to all of them, and nothing is smaller than it.
 
   Theorem le_0_l : forall A, le z A.
   intros !X. search.
@@ -151,7 +159,11 @@ Module NatOrd.
   Theorem nlt_0_r : forall A, lt A z -> false.
   intros !X Hlt. case Hlt.
 
-  % Strict-order laws.
+  % The basic rules for strict comparisons (lt): a number is
+  % never less than itself, less than cannot hold in both
+  % directions at once, equal numbers cannot be strictly less
+  % than each other, and strict comparisons can be chained
+  % together with less-than-or-equal comparisons.
 
   Theorem lt_irrefl : forall A, lt A A -> false.
   IH : induction on A. intros !X Hx Hlt. case Hx (keep).
@@ -178,7 +190,10 @@ Module NatOrd.
   - Hprem => case Hle.
     Hprem2 => apply *IH to *Hprem *Hprem2. search.
 
-  % Successor monotonicity and reflection.
+  % Adding one to both numbers preserves comparisons, and
+  % comparisons against a successor can be unwound: for example,
+  % if A is less than the successor of B, then A is less than or
+  % equal to B.
 
   Theorem succ_le_mono : forall A B, le A B -> le (s A) (s B).
   intros !X !Y Hle. search.
@@ -210,8 +225,9 @@ Module NatOrd.
     + Hlt => right. search.
     + Heq => left. backchain le_refl.
 
-  % Relational min and max, defined by recursion on both arguments:
-  % min A B C means C is the smaller of A and B, and similarly for max.
+  % The smaller and larger of two numbers, defined as relations:
+  % min A B C says that C is the smaller of A and B, and max
+  % A B C says that C is the larger of A and B.
 
   Define min : nat -> nat -> nat -> prop by
   ; min z B z

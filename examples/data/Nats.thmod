@@ -1,5 +1,7 @@
-% Combined natural-number theory: imports the definitions of nat and
-% its order, addition, multiplication, and subtraction anonymously.
+% Everything about the natural numbers in one place: how they
+% are defined, how they are ordered, and how addition,
+% multiplication, and subtraction on them work. This file simply
+% imports the files below, so all of it can be used directly here.
 
 Module Nats.
   Import Module "NatDefs".

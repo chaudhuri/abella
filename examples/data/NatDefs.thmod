@@ -1,4 +1,5 @@
-% Natural numbers as an inductive type.
+% The natural numbers, built step by step from zero (z) by
+% repeatedly adding one (s).
 
 Module NatDefs.
   Inductive Type nat : itype by

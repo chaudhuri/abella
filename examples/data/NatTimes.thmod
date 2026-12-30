@@ -1,5 +1,5 @@
-% Multiplication on natural numbers as a ternary inductive relation:
-% times A B C means that C is the product of A and B.
+% Multiplication on the natural numbers: times A B C means
+% that C is A * B.
 
 Module NatTimes.
   Import Module "NatDefs".
@@ -48,9 +48,11 @@ Module NatTimes.
   - apply times_zero_r with A = B. search.
   - Hprem HplusDBC => HcommA : apply *IH to *Hprem.
     apply times_step to *HcommA *HplusDBC. search.
-  % Unlike plus, multiplication is not uniquely invertible at zero:
-  % times z B z holds for every B.  The product itself is still unique
-  % given both factors.
+  % Unlike addition, multiplication cannot always be undone at
+  % zero: multiplying zero by any number gives zero, so the
+  % factors cannot always be recovered from the product. But
+  % with both factors given, the product is always the same
+  % (times_det_r below).
   Theorem times_det_r : forall A B C D,
     times A B C -> times A B D -> C = D.
   IH : induction on 1. intros HtimesABC HtimesABD. case HtimesABC.
@@ -110,7 +112,8 @@ Module NatTimes.
     * search.
     * search.
 
-  % One is the multiplicative identity on both sides.
+  % Multiplying by one makes no difference, on either side:
+  % 1 * A = A and A * 1 = A.
   Theorem times_one_l : forall A, times (s z) A A.
   search.
 
@@ -119,9 +122,6 @@ Module NatTimes.
   - search.
   - !P Hpred => Hprem : apply *IH to *Hpred. Hpz : apply plus_zero with A = P. apply plus_step to *Hpz. search.
 
-  % A product is zero only when a factor is zero.  The proof is by
-  % induction on the times derivation, using plus_eq_0 in the
-  % successor case; the zero-first-factor case is definitional.
   Theorem times_eq_0 : forall A B, times A B z -> A = z \/ B = z.
   IH : induction on 1. intros H. case H.
   - left. search.
