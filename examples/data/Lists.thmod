@@ -1,0 +1,8 @@
+% Combined list theory: imports list append, permutation, and
+% nominal pruning for member anonymously.
+
+Module Lists.
+  Import Module "ListAppend".
+  Import Module "ListPerm".
+  Import Module "ListPrune".
+End Lists.

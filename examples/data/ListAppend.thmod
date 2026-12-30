@@ -1,0 +1,66 @@
+% Append on lists: the monoid laws (nil is a two-sided identity and
+% append is associative) and everything membership needs: elements of
+% either factor occur in the sum, and every element of the sum comes
+% from one of the factors.  Append is not commutative, so no
+% commutativity law is stated.
+
+Module ListAppend.
+  Define append : list !A -> list !A -> list !A -> prop by
+  ; append nil L L
+  ; append (X :: L1) L2 (X :: L3) := append L1 L2 L3.
+
+  Theorem append_nil_l[!A] : forall (L : list !A), append nil L L.
+  intros !L. search.
+
+  Theorem append_nil_r[!A] : forall (L : list !A), append L nil L.
+  IH : induction on L. intros !X Hx. case Hx (keep).
+  - search.
+  - !Rest !Elem Hrest => Hprem : apply *IH to *Hrest. search.
+
+  Theorem append_total[!A] : forall (L1 : list !A) (L2 : list !A),
+    exists L3, append L1 L2 L3.
+  IH : induction on L1. intros !X Hx. intros !Y. case Hx (keep).
+  - witness L2. search.
+  - !Rest !Elem Hrest => !L3 : apply *IH to *Hrest with L2 = L2.
+    witness (Elem :: L3). search.
+
+  Theorem append_det[!A] : forall (L1 : list !A) (L2 L3 L3' : list !A),
+    append L1 L2 L3 -> append L1 L2 L3' -> L3 = L3'.
+  IH : induction on 1. intros Happ1 Happ2. case Happ1.
+  - case Happ2. search.
+  - HappTail => HappTail2 : case Happ2.
+    apply *IH to *HappTail *HappTail2. search.
+
+  Theorem append_assoc[!A] :
+    forall (L1 L2 L3 L12 L23 L123 : list !A),
+      append L1 L2 L12 -> append L12 L3 L123 -> append L2 L3 L23 ->
+      append L1 L23 L123.
+  IH : induction on 1. intros Happ12 Happ123 Happ23. case Happ12.
+  - Heq : apply append_det to *Happ23 *Happ123. search.
+  - HappTail12 => HappTail123 : case Happ123.
+    apply *IH to *HappTail12 *HappTail123 *Happ23. search.
+
+  Theorem append_member_l[!A] : forall (X : !A) (L1 L2 L3 : list !A),
+    append L1 L2 L3 -> member X L1 -> member X L3.
+  IH : induction on 1. intros Happ Hmem1. case Happ.
+  - case Hmem1.
+  - HappTail => case Hmem1.
+    + search.
+    + HmemTail => apply *IH to *HappTail *HmemTail. search.
+
+  Theorem append_member_r[!A] : forall (X : !A) (L1 L2 L3 : list !A),
+    append L1 L2 L3 -> member X L2 -> member X L3.
+  IH : induction on 1. intros Happ Hmem2. case Happ.
+  - search.
+  - HappTail => apply *IH to *HappTail *Hmem2. search.
+
+  Theorem append_member_inv[!A] : forall (X : !A) (L1 L2 L3 : list !A),
+    append L1 L2 L3 -> member X L3 -> member X L1 \/ member X L2.
+  IH : induction on 1. intros Happ Hmem3. case Happ.
+  - right. search.
+  - HappTail => case Hmem3.
+    + search.
+    + HmemTail => Hdisj : apply *IH to *HappTail *HmemTail. case Hdisj.
+      * left. search.
+      * right. search.
+End ListAppend.

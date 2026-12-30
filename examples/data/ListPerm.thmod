@@ -1,0 +1,75 @@
+% Permutations of lists over the builtin list type.
+%
+% adj K E L means that L is obtained from K by inserting the
+% element E somewhere in K (at the head, or deeper in the tail).
+% perm is then defined by recursion on the lists: the empty list
+% permutes with itself, and two non-empty lists permute when they
+% are obtained by inserting a common element E into two lists
+% K1 and K2 that already permute with each other.  Stripping off
+% such a common inserted element at each step, perm L1 L2 holds
+% exactly when L2 can be obtained from L1 by reordering its
+% elements.  perm is an equivalence relation: it is reflexive
+% (perm_refl), symmetric (perm_sym), and transitive (perm_trans,
+% via the helper lemmas below).
+
+Module ListPerm.
+  Define adj : list !A -> !A -> list !A -> prop by
+  ; adj L X (X :: L)
+  ; adj (Y :: L) X (Y :: K) := adj L X K.
+
+  Define perm : list !A -> list !A -> prop by
+  ; perm nil nil
+  ; perm L1 L2 := exists E K1 K2,
+      adj K1 E L1 /\ adj K2 E L2 /\ perm K1 K2.
+
+  Theorem perm_refl[!A] : forall (L : list !A), perm L L.
+  IH : induction on L. intros !X Hx. case Hx (keep).
+  - search.
+  - Htail => HpermTail : apply *IH to *Htail. search.
+
+  Theorem perm_sym[!A] : forall (L1 L2 : list !A), perm L1 L2 -> perm L2 L1.
+  IH : induction on 1. intros Hperm. case Hperm.
+  - search.
+  - Hadj1 Hadj2 HpermSub => HpermRev : apply *IH to *HpermSub. search.
+
+  % Swapping the order of two successive insertions: inserting E
+  % and then F into J can be done by inserting F first and then E.
+  Theorem perm_adj_swap[!A] : forall (E F : !A) (J K L : list !A),
+    adj J E K -> adj K F L -> exists U, adj J F U /\ adj U E L.
+  IH : induction on 2. intros Hadj1 Hadj2. case Hadj2.
+  - case Hadj1.
+    + search.
+    + HY1sub HadjSub1a => search.
+  - HF => case Hadj1.
+    + search.
+    + HAdj2sub => HU : apply *IH to *HAdj2sub *HF. search.
+
+  Theorem perm_cons_1[!A] : forall (E : !A) (J L : list !A),
+    perm (E :: J) L -> exists K, adj K E L /\ perm J K.
+  IH : induction on 1. intros Hperm.
+  Hadj1 Hadj2 HpermSub : case Hperm. case Hadj1.
+  - search.
+  - HadjSwap => Hcons : apply *IH to *HpermSub.
+    Hswap : apply perm_adj_swap to *Hcons *Hadj2. search.
+
+  Theorem perm_cons_2[!A] : forall (E : !A) (L K : list !A),
+    perm L (E :: K) -> exists J, adj J E L /\ perm J K.
+  IH : induction on 1. intros Hperm.
+  Hadj1 Hadj2 HpermSub : case Hperm. case Hadj2.
+  - search.
+  - HadjSwap => Hcons : apply *IH to *HpermSub.
+    Hswap : apply perm_adj_swap to *Hcons *Hadj1. search.
+
+  Theorem perm_trans_lem[!A] : forall (J K L : list !A),
+    perm J K -> perm K L -> perm J L.
+  IH : induction on K. intros !J !K !L Hk Hperm1 Hperm2. case Hk (keep).
+  - case Hperm1.
+    + search.
+    + HadjA HadjB HpermSubC => case HadjB.
+  - Hktail => HadjSub1Final HpermSub1Final : apply perm_cons_2 to *Hperm1.
+    HadjSub2Final HpermSub2Final : apply perm_cons_1 to *Hperm2.
+    HpermFinal : apply *IH to *Hktail *HpermSub1Final *HpermSub2Final. search.
+  Theorem perm_trans[!A] : forall (L1 L2 L3 : list !A),
+    perm L1 L2 -> perm L2 L3 -> perm L1 L3.
+  intros Hperm1 Hperm2. backchain perm_trans_lem with K = L2.
+End ListPerm.
