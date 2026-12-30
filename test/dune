@@ -2,7 +2,7 @@
   (name test)
   (modes exe)
   (modules (:standard \ test_doc_manifest test_emacs test_filepath))
-  (libraries abella_lib alcotest unix)
+  (libraries abella_lib abella_lint_lib alcotest unix)
   (action (run %{test} --compact)))
 
 (test
@@ -71,3 +71,11 @@
       ; step (no-op).  Both the opam-ci FreeBSD images and our
       ; FreeBSD VM (which installs bash via pkg) provide bash.
       (run bash -c "if command -v gmake >/dev/null 2>&1; then exec gmake -k -j -B -f test/test.mk all; elif [ X$(uname -s) = XFreeBSD ]; then echo 'skip test.mk examples on FreeBSD: generated makefile needs GNU make and gmake is not available'; else exec make -k -j -B -f test/test.mk all; fi")))))
+
+(test
+  (name test_lint_cli)
+  (modes exe)
+  (modules test_lint_cli)
+  (deps ../bin/abella_lint.exe)
+  (libraries alcotest unix)
+  (action (run %{test} --compact)))

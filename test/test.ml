@@ -24,4 +24,5 @@ let () =
       Test_tactics.tests ;
       Test_prover.tests ;
       Test_web.tests ;
+      Test_lint.tests ;
     ]
