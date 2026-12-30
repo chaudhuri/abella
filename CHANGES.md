@@ -22,9 +22,10 @@ Changes in 2.1.1-dev from 2.1.0.2
   their declarations and install each statement as a separate theorem
   without a joined name or `Split` command.
 * Added `abella_lint` (`bin/abella_lint.exe`), a linter that checks that
-  toplevel commands are preceded by a blank line (comments do not count)
-  and that module headers and ends are separated from module bodies by
-  blank lines.
+  Theorem, Define, CoDefine, Module, Split, Specification and Axiom
+  commands are preceded by a blank line (comments do not count), except
+  that the first Module and the final End in a .thmod file need none,
+  and that blank lines follow each Module header and End command.
 
 ### Changes
 

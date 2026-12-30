@@ -25,16 +25,14 @@ let contains_sub ~needle haystack =
   in
   nl = 0 || spin 0
 
-let make_temp content =
-  let path, oc =
-    Filename.open_temp_file "abella_lint_test_" ".thm"
-  in
+let make_temp ?(suffix = ".thm") content =
+  let path, oc = Filename.open_temp_file "abella_lint_test_" suffix in
   output_string oc content ;
   close_out oc ;
   path
 
-let with_temp content f =
-  let path = make_temp content in
+let with_temp ?suffix content f =
+  let path = make_temp ?suffix content in
   Fun.protect ~finally:(fun () -> Sys.remove path) (fun () -> f path)
 
 let read_all ic =
@@ -118,9 +116,45 @@ let test_module_rule () =
       check string "stdout"
         (Printf.sprintf
            "%s:1: missing blank line after 'Module'\n\
-            %s:2: missing blank line before 'Theorem'\n\
-            %s:3: missing blank line before 'End'\n"
-           path path path)
+            %s:2: missing blank line before 'Theorem'\n"
+           path path)
+        stdout)
+
+let test_thmod_first_module () =
+  with_temp ~suffix:".thmod" "x.\nModule Foo.\n\nEnd Foo.\n" (fun path ->
+      let code, stdout, _stderr = run_lint [ path ] in
+      check int "exit code" 0 code ;
+      check string "stdout" "" stdout)
+
+let test_thm_first_module () =
+  with_temp "x.\nModule Foo.\n\nEnd Foo.\n" (fun path ->
+      let code, stdout, _stderr = run_lint [ path ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (Printf.sprintf "%s:2: missing blank line before 'Module'\n" path)
+        stdout)
+
+let test_second_module () =
+  with_temp ~suffix:".thmod" "Module A.\n\nEnd A.\nModule B.\n\nEnd B.\n"
+    (fun path ->
+      let code, stdout, _stderr = run_lint [ path ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (Printf.sprintf
+           "%s:3: missing blank line after 'End'\n\
+            %s:4: missing blank line before 'Module'\n"
+           path path)
+        stdout)
+
+let test_end_rule () =
+  with_temp "End Foo.\nTheorem t : true.\n" (fun path ->
+      let code, stdout, _stderr = run_lint [ path ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (Printf.sprintf
+           "%s:1: missing blank line after 'End'\n\
+            %s:2: missing blank line before 'Theorem'\n"
+           path path)
         stdout)
 
 let () =
@@ -133,5 +167,9 @@ let () =
           test_case "multiple files" `Quick test_multiple_files;
           test_case "missing file" `Quick test_missing_file;
           test_case "module rule" `Quick test_module_rule;
+          test_case "thmod first module" `Quick test_thmod_first_module;
+          test_case "thm first module" `Quick test_thm_first_module;
+          test_case "second module" `Quick test_second_module;
+          test_case "end rule" `Quick test_end_rule;
         ] );
     ]

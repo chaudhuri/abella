@@ -18,7 +18,7 @@ let run files =
     (fun path ->
       try
         let content = read_file path in
-        let violations = Abella_lint_lib.lint_string content in
+        let violations = Abella_lint_lib.lint_string ~file:path content in
         if violations <> [] then saw_violation := true ;
         List.iter
           (fun v ->
@@ -41,10 +41,7 @@ let () =
     let doc = "Abella source file to lint." in
     Arg.(value @@ pos_all string [] @@ info [] ~docv:"FILE" ~doc)
   in
-  let doc =
-    "Lint Abella files: require a blank line before every toplevel \
-     command and after a Module header."
-  in
+  let doc = "Lint Abella .thm and .thmod files" in
   let info = Cmd.info "abella_lint" ~doc ~exits:[] in
   let cmd = Cmd.v info Term.(const (fun fs -> exit (run fs)) $ files) in
   Cmd.eval cmd |> ignore

@@ -4,7 +4,10 @@
  * See LICENSE for licensing details.
  *)
 
-type kind = Missing_blank_before | Missing_blank_after_module
+type kind =
+  | Missing_blank_before
+  | Missing_blank_after_module
+  | Missing_blank_after_end
 
 type violation = { line : int; kind : kind; message : string }
 
@@ -13,10 +16,13 @@ let toplevel_keywords =
     "Module"; "Query"; "Quit"; "Set"; "Show"; "Specification"; "Split";
     "Suspend"; "Theorem"; "Type" ]
 
-let is_toplevel = function
-  | "Axiom" | "Close" | "CoDefine" | "Define" | "End" | "Import" | "Kind"
-  | "Module" | "Query" | "Quit" | "Set" | "Show" | "Specification" | "Split"
-  | "Suspend" | "Theorem" | "Type" -> true
+let blank_before_keywords =
+  [ "Axiom"; "CoDefine"; "Define"; "Module"; "Specification"; "Split";
+    "Theorem" ]
+
+let requires_blank_before = function
+  | "Axiom" | "CoDefine" | "Define" | "Module" | "Specification" | "Split"
+  | "Theorem" -> true
   | _ -> false
 
 let is_ichar c =
@@ -61,7 +67,22 @@ let split_lines (s : string) : string list =
 
 type state = Normal | Block of int | InString
 
-let lint_string (input : string) : violation list =
+let lint_string ?file (input : string) : violation list =
+  (* The first Module of a .thmod file needs no preceding blank line.
+     Without a filename, exempt the first Module as well. *)
+  let first_module_exempt =
+    match file with
+    | None -> true
+    | Some f -> Filename.check_suffix f ".thmod"
+  in
+  (* The final End of a .thmod file needs no following blank line.
+     Without a filename, an End at end of input is still exempt
+     because nothing follows it, as with a Module header at EOF. *)
+  let final_end_exempt =
+    match file with
+    | Some f -> Filename.check_suffix f ".thmod"
+    | None -> false
+  in
   let lines = split_lines input in
   let sigs : sline list ref = ref [] in
   let all_toks : tok list ref = ref [] in
@@ -178,33 +199,41 @@ let lint_string (input : string) : violation list =
   let sigs = List.rev !sigs in
   let all_toks = List.rev !all_toks in
   let violations : violation list ref = ref [] in
+  let check_before prev s kw =
+    match prev with
+    | Some p when not p.blank ->
+        violations :=
+          { line = s.no;
+            kind = Missing_blank_before;
+            message = Printf.sprintf "missing blank line before '%s'" kw }
+          :: !violations
+    | _ -> ()
+  in
+  let seen_module = ref false in
   let rec check_r1 prev = function
     | [] -> ()
     | (s :: rest) ->
         (match s.first with
-         | Some kw when is_toplevel kw -> begin
-             match prev with
-             | Some p when not p.blank ->
-                 violations :=
-                   { line = s.no;
-                     kind = Missing_blank_before;
-                     message =
-                       Printf.sprintf "missing blank line before '%s'" kw }
-                   :: !violations
-             | _ -> ()
-           end
+         | Some "Module" ->
+             let first_module = not !seen_module in
+             seen_module := true ;
+             if not (first_module && first_module_exempt) then
+               check_before prev s "Module"
+         | Some kw when requires_blank_before kw -> check_before prev s kw
          | _ -> ()) ;
         check_r1 (Some s) rest
   in
   check_r1 None sigs ;
-  let module_lines =
+  let command_lines kw =
     List.filter_map
       (fun t ->
         match t.t_kind with
-        | TIdent "Module" when t.t_first -> Some t.t_line
+        | TIdent k when k = kw && t.t_first -> Some t.t_line
         | _ -> None)
       all_toks
   in
+  let module_lines = command_lines "Module" in
+  let end_lines = command_lines "End" in
   let sig_after e =
     let rec go = function
       | [] -> None
@@ -225,23 +254,36 @@ let lint_string (input : string) : violation list =
     in
     go toks
   in
-  List.iter
-    (fun l ->
-      match dot_after all_toks l with
-      | Some e -> begin
-          match sig_after e with
-          | Some s when not s.blank ->
-              violations :=
-                { line = l;
-                  kind = Missing_blank_after_module;
-                  message = "missing blank line after 'Module'" }
-                :: !violations
-          | _ -> ()
-        end
-      | None -> ())
-    module_lines ;
-  let rank =
-    function Missing_blank_before -> 0 | Missing_blank_after_module -> 1
+  let check_after kind message lines =
+    List.iter
+      (fun l ->
+        match dot_after all_toks l with
+        | Some e -> begin
+            match sig_after e with
+            | Some s when not s.blank ->
+                violations :=
+                  { line = l; kind; message } :: !violations
+            | _ -> ()
+          end
+        | None -> ())
+      lines
+  in
+  check_after Missing_blank_after_module
+    "missing blank line after 'Module'" module_lines ;
+  let final_end =
+    match List.rev end_lines with l :: _ -> Some l | [] -> None
+  in
+  let end_lines =
+    if final_end_exempt then
+      List.filter (fun l -> Some l <> final_end) end_lines
+    else end_lines
+  in
+  check_after Missing_blank_after_end "missing blank line after 'End'"
+    end_lines ;
+  let rank = function
+    | Missing_blank_before -> 0
+    | Missing_blank_after_module -> 1
+    | Missing_blank_after_end -> 2
   in
   List.sort
     (fun a b ->
