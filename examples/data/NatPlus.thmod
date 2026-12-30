@@ -2,6 +2,7 @@
 % is A + B.
 
 Module NatPlus.
+
   Import Module "NatDefs".
 
   Define plus : nat -> nat -> nat -> prop by
@@ -132,4 +133,5 @@ Module NatPlus.
       * left. search.
       * Hnot => right. intros Hp. case Hp.
         Hprem => apply Hnot to Hprem.
+
 End NatPlus.

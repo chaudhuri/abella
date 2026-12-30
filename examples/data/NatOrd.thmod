@@ -9,6 +9,7 @@
 % multiplication.
 
 Module NatOrd.
+
   Import Module "NatDefs".
 
   Define le : nat -> nat -> prop by
@@ -392,4 +393,5 @@ Module NatOrd.
   - Hprem => Hcase : apply *IH to *Hprem. case Hcase.
     + Heq => left. search.
     + Heq => right. search.
+
 End NatOrd.

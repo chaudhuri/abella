@@ -5,8 +5,11 @@
 % subtracting a number from itself, are proved below.
 
 Module NatMinus.
+
   Import Module "NatDefs".
+
   Import Module "NatPlus".
+
   Import Module "NatOrd".
 
   Define sub : nat -> nat -> nat -> prop by

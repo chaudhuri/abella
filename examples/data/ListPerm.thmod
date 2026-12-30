@@ -13,6 +13,7 @@
 % via the helper lemmas below).
 
 Module ListPerm.
+
   Define adj : list !A -> !A -> list !A -> prop by
   ; adj L X (X :: L)
   ; adj (Y :: L) X (Y :: K) := adj L X K.
@@ -69,7 +70,9 @@ Module ListPerm.
   - Hktail => HadjSub1Final HpermSub1Final : apply perm_cons_2 to *Hperm1.
     HadjSub2Final HpermSub2Final : apply perm_cons_1 to *Hperm2.
     HpermFinal : apply *IH to *Hktail *HpermSub1Final *HpermSub2Final. search.
+
   Theorem perm_trans[!A] : forall (L1 L2 L3 : list !A),
     perm L1 L2 -> perm L2 L3 -> perm L1 L3.
   intros Hperm1 Hperm2. backchain perm_trans_lem with K = L2.
+
 End ListPerm.

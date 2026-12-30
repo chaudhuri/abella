@@ -2,7 +2,9 @@
 % that C is A * B.
 
 Module NatTimes.
+
   Import Module "NatDefs".
+
   Import Module "NatPlus".
 
   Define times : nat -> nat -> nat -> prop by
@@ -48,6 +50,7 @@ Module NatTimes.
   - apply times_zero_r with A = B. search.
   - Hprem HplusDBC => HcommA : apply *IH to *Hprem.
     apply times_step to *HcommA *HplusDBC. search.
+
   % Unlike addition, multiplication cannot always be undone at
   % zero: multiplying zero by any number gives zero, so the
   % factors cannot always be recovered from the product. But
@@ -126,4 +129,5 @@ Module NatTimes.
   IH : induction on 1. intros H. case H.
   - left. search.
   - Hprem Hplus => Hpz : apply plus_eq_0 to *Hplus. right. search.
+
 End NatTimes.

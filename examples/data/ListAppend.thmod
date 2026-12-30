@@ -5,6 +5,7 @@
 % commutativity law is stated.
 
 Module ListAppend.
+
   Define append : list !A -> list !A -> list !A -> prop by
   ; append nil L L
   ; append (X :: L1) L2 (X :: L3) := append L1 L2 L3.
@@ -63,4 +64,5 @@ Module ListAppend.
     + HmemTail => Hdisj : apply *IH to *HappTail *HmemTail. case Hdisj.
       * left. search.
       * right. search.
+
 End ListAppend.

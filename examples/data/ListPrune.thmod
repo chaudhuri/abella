@@ -1,8 +1,10 @@
 % Nominal pruning for the builtin member predicate on lists.
 Module ListPrune.
+
   Theorem member_prune[A,!B] : forall (E : A -> !B) (L : list !B), nabla (x : A),
     member (E x) L -> exists F, E = x\ F.
   IH : induction on 1. intros Hmem. case Hmem.
   - search.
   - HmemTail => apply *IH to *HmemTail. search.
+
 End ListPrune.

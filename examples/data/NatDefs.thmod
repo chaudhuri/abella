@@ -2,6 +2,7 @@
 % repeatedly adding one (s).
 
 Module NatDefs.
+
   Inductive Type nat : itype by
   ; z : nat
   ; s : nat -> nat.
@@ -18,4 +19,5 @@ Module NatDefs.
       * Heq => left. search.
       * Hnot => right. intros Heq. case Heq.
         apply Hnot to _.
+
 End NatDefs.

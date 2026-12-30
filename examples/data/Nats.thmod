@@ -4,9 +4,15 @@
 % imports the files below, so all of it can be used directly here.
 
 Module Nats.
+
   Import Module "NatDefs".
+
   Import Module "NatOrd".
+
   Import Module "NatPlus".
+
   Import Module "NatTimes".
+
   Import Module "NatMinus".
+
 End Nats.
