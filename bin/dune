@@ -87,13 +87,13 @@
 (alias
  (name default)
  (enabled_if (= %{os_type} Unix))
- (deps abella.exe abella_doc.exe abella_dep.exe abella_mcp.exe abella_emacs.exe))
+ (deps abella.exe abella_doc.exe abella_dep.exe abella_mcp.exe abella_emacs.exe abella_lint.exe))
 
 ; Without abella_mcp (see above) on non-Unix toolchains.
 (alias
  (name default)
  (enabled_if (<> %{os_type} Unix))
- (deps abella.exe abella_doc.exe abella_dep.exe abella_emacs.exe))
+ (deps abella.exe abella_doc.exe abella_dep.exe abella_emacs.exe abella_lint.exe))
 
 (rule
  (targets abella.1 abella_doc.1 abella_dep.1)
@@ -110,3 +110,16 @@
  (section man)
  (package abella)
  (files abella.1 abella_doc.1 abella_dep.1))
+
+(library
+ (name abella_lint_lib)
+ (wrapped false)
+ (modules abella_lint_lib))
+
+(executable
+ (name abella_lint)
+ (public_name abella_lint)
+ (package abella)
+ (modes byte exe)
+ (modules abella_lint)
+ (libraries abella_lint_lib cmdliner))
