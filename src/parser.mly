@@ -22,7 +22,9 @@
           (pos.pos_cnum - pos.pos_bol + 1)
     in
     Output.msg_formatk
-      (fun _ -> raise Types.Reported_parse_error)
+      (fun _ ->
+        reported_parse_error_pos := Some pos ;
+        raise Types.Reported_parse_error)
       ~severity:Error parse_fmt pos_string
 
   let predefined ~pos id =
@@ -288,43 +290,43 @@ loc_item:
 
 id:
   | x=STRINGID    { x }
-  | ABBREV        { "abbrev" }
-  | ABORT         { "abort" }
-  | ALL           { "all" }
-  | APPLY         { "apply" }
-  | AS            { "as" }
-  | ASSERT        { "assert" }
-  | BACKCHAIN     { "backchain" }
-  | CASE          { "case" }
-  | CLEAR         { "clear" }
-  | COIND         { "coinduction" }
-  | COMPUTE       { "compute" }
-  | CUT           { "cut" }
-  | FROM          { "from" }
-  | IND           { "induction" }
-  | INST          { "inst" }
-  | INTROS        { "intros" }
-  | KEEP          { "keep" }
-  | KKIND         { "Kind" }
-  | LEFT          { "left" }
-  | MONOTONE      { "monotone" }
-  | ON            { "on" }
-  | PERMUTE       { "permute" }
-  | RENAME        { "rename" }
-  | REPEAT        { "repeat" }
-  | REWRITE       { "rewrite" }
-  | RIGHT         { "right" }
-  | SATURATE      { "saturate" }
-  | SEARCH        { "search" }
-  | SKIP          { "skip" }
-  | SPLIT         { "split" }
-  | TO            { "to" }
-  | TRY           { "try" }
-  | UNABBREV      { "unabbrev" }
-  | UNDO          { "undo" }
-  | UNFOLD        { "unfold" }
-  | WITH          { "with" }
-  | WITNESS       { "witness" }
+  | ABBREV        { id_of_keyword ~pos:$startpos "abbrev" }
+  | ABORT         { id_of_keyword ~pos:$startpos "abort" }
+  | ALL           { id_of_keyword ~pos:$startpos "all" }
+  | APPLY         { id_of_keyword ~pos:$startpos "apply" }
+  | AS            { id_of_keyword ~pos:$startpos "as" }
+  | ASSERT        { id_of_keyword ~pos:$startpos "assert" }
+  | BACKCHAIN     { id_of_keyword ~pos:$startpos "backchain" }
+  | CASE          { id_of_keyword ~pos:$startpos "case" }
+  | CLEAR         { id_of_keyword ~pos:$startpos "clear" }
+  | COIND         { id_of_keyword ~pos:$startpos "coinduction" }
+  | COMPUTE       { id_of_keyword ~pos:$startpos "compute" }
+  | CUT           { id_of_keyword ~pos:$startpos "cut" }
+  | FROM          { id_of_keyword ~pos:$startpos "from" }
+  | IND           { id_of_keyword ~pos:$startpos "induction" }
+  | INST          { id_of_keyword ~pos:$startpos "inst" }
+  | INTROS        { id_of_keyword ~pos:$startpos "intros" }
+  | KEEP          { id_of_keyword ~pos:$startpos "keep" }
+  | KKIND         { id_of_keyword ~pos:$startpos "Kind" }
+  | LEFT          { id_of_keyword ~pos:$startpos "left" }
+  | MONOTONE      { id_of_keyword ~pos:$startpos "monotone" }
+  | ON            { id_of_keyword ~pos:$startpos "on" }
+  | PERMUTE       { id_of_keyword ~pos:$startpos "permute" }
+  | RENAME        { id_of_keyword ~pos:$startpos "rename" }
+  | REPEAT        { id_of_keyword ~pos:$startpos "repeat" }
+  | REWRITE       { id_of_keyword ~pos:$startpos "rewrite" }
+  | RIGHT         { id_of_keyword ~pos:$startpos "right" }
+  | SATURATE      { id_of_keyword ~pos:$startpos ~keyword:"fchain" "saturate" }
+  | SEARCH        { id_of_keyword ~pos:$startpos "search" }
+  | SKIP          { id_of_keyword ~pos:$startpos "skip" }
+  | SPLIT         { id_of_keyword ~pos:$startpos "split" }
+  | TO            { id_of_keyword ~pos:$startpos "to" }
+  | TRY           { id_of_keyword ~pos:$startpos "try" }
+  | UNABBREV      { id_of_keyword ~pos:$startpos "unabbrev" }
+  | UNDO          { id_of_keyword ~pos:$startpos "undo" }
+  | UNFOLD        { id_of_keyword ~pos:$startpos "unfold" }
+  | WITH          { id_of_keyword ~pos:$startpos "with" }
+  | WITNESS       { id_of_keyword ~pos:$startpos "witness" }
 
 /* Kind */
 knd:

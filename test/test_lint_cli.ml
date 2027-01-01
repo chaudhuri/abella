@@ -121,13 +121,14 @@ let test_module_rule () =
         stdout)
 
 let test_thmod_first_module () =
-  with_temp ~suffix:".thmod" "x.\nModule Foo.\n\nEnd Foo.\n" (fun path ->
+  with_temp ~suffix:".thmod"
+    "Kind a type.\nModule Foo.\n\nEnd Foo.\n" (fun path ->
       let code, stdout, _stderr = run_lint [ path ] in
       check int "exit code" 0 code ;
       check string "stdout" "" stdout)
 
 let test_thm_first_module () =
-  with_temp "x.\nModule Foo.\n\nEnd Foo.\n" (fun path ->
+  with_temp "Kind a type.\nModule Foo.\n\nEnd Foo.\n" (fun path ->
       let code, stdout, _stderr = run_lint [ path ] in
       check int "exit code" 1 code ;
       check string "stdout"
@@ -157,6 +158,30 @@ let test_end_rule () =
            path path)
         stdout)
 
+let test_parse_error () =
+  with_temp "Theorem foo true.\n" (fun path ->
+      let code, stdout, _stderr = run_lint [ path ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (Printf.sprintf "%s:1: syntax error at character 13\n" path)
+        stdout)
+
+let test_unclosed_comment () =
+  with_temp "Theorem a : true.\n/* oops\n" (fun path ->
+      let code, stdout, _stderr = run_lint [ path ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (Printf.sprintf "%s:2: unclosed comment\n" path)
+        stdout)
+
+let test_keyword_identifier () =
+  with_temp "Kind split type.\n" (fun path ->
+      let code, stdout, _stderr = run_lint [ path ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (Printf.sprintf "%s:1: keyword 'split' used as an identifier\n" path)
+        stdout)
+
 let () =
   Alcotest.run "abella_lint_cli"
     [
@@ -171,5 +196,8 @@ let () =
           test_case "thm first module" `Quick test_thm_first_module;
           test_case "second module" `Quick test_second_module;
           test_case "end rule" `Quick test_end_rule;
+          test_case "parse error" `Quick test_parse_error;
+          test_case "unclosed comment" `Quick test_unclosed_comment;
+          test_case "keyword identifier" `Quick test_keyword_identifier;
         ] );
     ]

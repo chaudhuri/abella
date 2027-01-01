@@ -26,6 +26,9 @@ Changes in 2.1.1-dev from 2.1.0.2
   commands are preceded by a blank line (comments do not count), except
   that the first Module and the final End in a .thmod file need none,
   and that blank lines follow each Module header and End command.
+  Keywords used as identifiers are also flagged. Files are parsed
+  with the Abella parser; parse errors are reported as lint errors
+  and parsing stops at the first error.
 
 ### Changes
 

@@ -193,6 +193,6 @@ and comment = parse
 | "*"                { comment lexbuf }
 | "/"                { comment lexbuf }
 | "\n"               { Lexing.new_line lexbuf; comment lexbuf }
-| eof                { print_endline
+| eof                { Output.msg_printf
                          "Warning: comment not closed at end of file" ;
                        token lexbuf }

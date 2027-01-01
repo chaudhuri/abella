@@ -114,7 +114,8 @@
 (library
  (name abella_lint_lib)
  (wrapped false)
- (modules abella_lint_lib))
+ (modules abella_lint_lib)
+ (libraries abella_lib))
 
 (executable
  (name abella_lint)

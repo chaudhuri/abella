@@ -376,6 +376,23 @@ let ghost_pos : pos = (Lexing.dummy_pos, Lexing.dummy_pos)
 type 'a wpos = { el : 'a ; pos : pos }
 let get_el (wp : _ wpos) = wp.el
 
+(* Keyword tokens consumed as identifiers by the parser's [id]
+   production, recorded only while [collect_keyword_id_uses] is set
+   (abella_lint sets it). Most recently recorded first. *)
+let keyword_id_uses : (string * Lexing.position) list ref = ref []
+let collect_keyword_id_uses = ref false
+
+let id_of_keyword ~pos ?keyword id =
+  if !collect_keyword_id_uses then
+    keyword_id_uses :=
+      (Option.value ~default:id keyword, pos) :: !keyword_id_uses ;
+  id
+
+(* Position of the most recent [error_report] in the parser, set
+   alongside [Types.Reported_parse_error] so abella_lint can locate
+   the error by byte offset instead of scraping formatted text. *)
+let reported_parse_error_pos : Lexing.position option ref = ref None
+
 let string_of_position ((start, stop) : pos) =
   if start == Lexing.dummy_pos then "Unknown position"
   else if start.pos_lnum = stop.pos_lnum then
