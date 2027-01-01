@@ -253,16 +253,18 @@ let project_files root =
     Manifest.relative_path ~from:dir ~target:(root ^ ".thm") in
   (entry, files)
 
-let ignore_list = [ "node_modules" ; "build" ; "dist" ; "css" ; "js" ]
+let is_doc_source_file file =
+  Filename.check_suffix file ".sig" || Filename.check_suffix file ".mod"
+  || Filename.check_suffix file ".thm"
+  || Filename.check_suffix file ".thmod"
+
+let fail_expansion_error path message =
+  failwithf "%s: %s" path message
 
 let rec process conf file =
-  let file_bn = Filename.basename file in
-  if List.mem file_bn ignore_list then () else
   let open Unix in
   let stats = stat (Filename.long_path file) in
   match stats.st_kind with
-  | S_DIR when conf.recursive ->
-      process_directory conf file
   | S_REG ->
       if Hashtbl.mem dep_tab (dep_key file) then () else begin
         dep_replace file [] ;
@@ -352,13 +354,13 @@ and process_thmod conf file =
   write_file htmlfile (thmod_template base) ;
   vprintf conf "CREATE: %s" htmlfile
 
-and process_directory conf dir =
-  let fs = Sys.readdir (Filename.long_path dir) in
-  Array.fast_sort String.compare fs ;
-  Array.iter (fun file -> process conf (Filename.concat dir file)) fs
-
 let main conf files =
-  (* Arg.parse options add_input_file usage_message ; *)
+  let files =
+    Abella_inputs.expand ~recursive:conf.recursive
+      ~accept:is_doc_source_file
+      ~ignore_names:Abella_inputs.default_ignore_names
+      ~on_error:fail_expansion_error files
+  in
   List.iter (process conf) files ;
   let seen = Hashtbl.create (Hashtbl.length dep_tab) in
   let topo = ref [] in

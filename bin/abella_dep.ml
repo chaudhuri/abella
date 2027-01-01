@@ -40,35 +40,14 @@ let kind_of_file file =
   else if Filename.check_suffix file ".thmod" then Some `thmod
   else None
 
+let is_source_file file = kind_of_file file <> None
+
 let source_suffix = function `thm -> ".thm" | `thmod -> ".thmod"
 let artifact_suffix = function `thm -> ".thc" | `thmod -> ".thmodc"
 
 let artifact_of_base kind base = base ^ artifact_suffix kind
 
-let rec add_input_file recursive file =
-  match Unix.stat (Filename.long_path file) with
-  | { st_kind = S_DIR ; _ } when recursive -> begin
-      let dir = file in
-      let fs = Sys.readdir (Filename.long_path dir) in
-      Array.fast_sort String.compare fs ;
-      Array.iter begin fun file ->
-        let file = Filename.concat dir file in
-        add_input_file recursive file
-      end fs
-    end
-  | { st_kind = S_REG ; _ } -> begin
-      match kind_of_file file with
-      | Some kind -> add_source_file kind file
-      | None ->
-          if not recursive then
-            failwithf
-              "Illegal file %S; input files must have suffix .thm or .thmod"
-              file
-    end
-  | _ ->
-      failwithf "Cannot process: %s" file
-
-and add_source_file kind file =
+let rec add_source_file kind file =
   let suffix = source_suffix kind in
   let base = Filename.chop_suffix file suffix in
   let target = artifact_of_base kind base in
@@ -104,8 +83,26 @@ type conf = {
 let mk_conf abella out_suffix makefile clobber recursive quiet =
   { abella ; out_suffix ; makefile ; clobber ; recursive ; quiet }
 
+let fail_expansion_error path message =
+  failwithf "%s: %s" path message
+
 let abella_dep conf files =
-  List.iter (add_input_file conf.recursive) files ;
+  let files =
+    Abella_inputs.expand ~recursive:conf.recursive
+      ~accept:is_source_file
+      ~ignore_names:Abella_inputs.default_ignore_names
+      ~on_error:fail_expansion_error files
+  in
+  List.iter
+    (fun file ->
+      match kind_of_file file with
+      | Some kind -> add_source_file kind file
+      | None ->
+          if not conf.recursive then
+            failwithf
+              "Illegal file %S; input files must have suffix .thm or .thmod"
+              file)
+    files ;
   if not conf.clobber && conf.makefile <> "-" &&
      Sys.file_exists conf.makefile
   then failwithf "Would clobber %S but not given option -c" conf.makefile ;

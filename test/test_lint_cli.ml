@@ -72,6 +72,29 @@ let with_tree f =
   in
   Fun.protect ~finally:cleanup (fun () -> f root a b)
 
+let bad_source = "Theorem a : true.\nTheorem b : true.\n"
+
+let with_custom_tree subdirs files f =
+  let root = Filename.temp_dir "" "abella_lint" in
+  List.iter
+    (fun dir -> Unix.mkdir (Filename.concat root dir) 0o755)
+    subdirs ;
+  List.iter
+    (fun (rel, content) -> write_file (Filename.concat root rel) content)
+    files ;
+  let cleanup () =
+    List.iter
+      (fun (rel, _) -> remove_quietly (Filename.concat root rel))
+      files ;
+    List.iter
+      (fun dir ->
+        try Unix.rmdir (Filename.concat root dir)
+        with Unix.Unix_error _ -> ())
+      (List.rev subdirs) ;
+    try Unix.rmdir root with Unix.Unix_error _ -> ()
+  in
+  Fun.protect ~finally:cleanup (fun () -> f root)
+
 let read_all ic =
   let buf = Buffer.create 256 in
   (try
@@ -262,8 +285,101 @@ let test_directory_without_recursive () =
       let code, stdout, stderr = run_lint [ root ] in
       check int "exit code" 2 code ;
       check string "stdout" "" stdout ;
-      check bool "stderr mentions path" true
-        (contains_sub ~needle:root stderr))
+      check string "stderr"
+        (Printf.sprintf "%s: is a directory (pass -r to recurse)\n" root)
+        stderr)
+
+let test_recursive_dedup () =
+  with_tree (fun root a b ->
+      let expected =
+        Printf.sprintf
+          "%s:2: missing blank line before 'Theorem'\n\
+           %s:1: missing blank line after 'Module'\n\
+           %s:2: missing blank line before 'Theorem'\n"
+          a b b
+      in
+      let code, stdout, _stderr = run_lint [ "-r"; root; root; a ] in
+      check int "exit code" 1 code ;
+      check string "stdout" expected stdout)
+
+let test_recursive_ordering () =
+  with_custom_tree [ "aaa"; "mid" ]
+    [ ("aaa/a.thm", bad_source); ("mid/m.thm", bad_source);
+      ("z.thm", bad_source) ]
+    (fun root ->
+      let a =
+        Filename.concat root (Filename.concat "aaa" "a.thm") in
+      let m =
+        Filename.concat root (Filename.concat "mid" "m.thm") in
+      let z = Filename.concat root "z.thm" in
+      let violation path =
+        Printf.sprintf "%s:2: missing blank line before 'Theorem'\n" path
+      in
+      let code, stdout, _stderr = run_lint [ "-r"; root ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (violation a ^ violation m ^ violation z)
+        stdout)
+
+let test_recursive_symlinks () =
+  if Sys.os_type <> "Unix" then ()
+  else
+    with_custom_tree [ "sub" ]
+      [ ("real.thm", bad_source); ("sub/inner.thm", bad_source) ]
+      (fun root ->
+        let link = Filename.concat root "link.thm" in
+        let dirlink = Filename.concat root "dirlink" in
+        let dangle = Filename.concat root "sub/dangle.thm" in
+        Unix.symlink "real.thm" link ;
+        Unix.symlink "sub" dirlink ;
+        Unix.symlink "missing.thm" dangle ;
+        let cleanup_links () =
+          List.iter remove_quietly [ link; dirlink; dangle ]
+        in
+        Fun.protect ~finally:cleanup_links (fun () ->
+            let inner =
+              Filename.concat root (Filename.concat "sub" "inner.thm") in
+            let violation path =
+              Printf.sprintf
+                "%s:2: missing blank line before 'Theorem'\n" path
+            in
+            (* [real.thm] is the same file as [link.thm] and is
+               deduplicated against it. *)
+            let code, stdout, _stderr = run_lint [ "-r"; root ] in
+            check int "exit code" 1 code ;
+            check string "stdout"
+              (violation link ^ violation inner)
+              stdout ;
+            let code, stdout, _stderr = run_lint [ "-r"; link ] in
+            check int "exit code explicit file link" 1 code ;
+            check string "stdout explicit file link"
+              (violation link) stdout ;
+            let code, stdout, _stderr = run_lint [ "-r"; dirlink ] in
+            check int "exit code explicit dir link" 1 code ;
+            check string "stdout explicit dir link"
+              (violation (Filename.concat dirlink "inner.thm"))
+              stdout))
+
+let test_recursive_unreadable_dir () =
+  if Sys.os_type <> "Unix" || Unix.getuid () = 0 then ()
+  else
+    with_custom_tree [ "noaccess" ]
+      [ ("bad.thm", bad_source); ("noaccess/inner.thm", bad_source) ]
+      (fun root ->
+        let dir = Filename.concat root "noaccess" in
+        let bad = Filename.concat root "bad.thm" in
+        Unix.chmod dir 0o000 ;
+        let result = run_lint [ "-r"; root ] in
+        Unix.chmod dir 0o755 ;
+        let code, stdout, stderr = result in
+        check int "exit code" 2 code ;
+        check string "stdout"
+          (Printf.sprintf "%s:2: missing blank line before 'Theorem'\n" bad)
+          stdout ;
+        check bool "stderr mentions path" true
+          (contains_sub ~needle:dir stderr) ;
+        check bool "stderr has no duplicated path" false
+          (contains_sub ~needle:(Printf.sprintf "%s: %s" dir dir) stderr))
 
 let () =
   Alcotest.run "abella_lint_cli"
@@ -291,5 +407,10 @@ let () =
             test_recursive_missing_file;
           test_case "directory without -r" `Quick
             test_directory_without_recursive;
+          test_case "recursive dedup" `Quick test_recursive_dedup;
+          test_case "recursive ordering" `Quick test_recursive_ordering;
+          test_case "recursive symlinks" `Quick test_recursive_symlinks;
+          test_case "recursive unreadable directory" `Quick
+            test_recursive_unreadable_dir;
         ] );
     ]

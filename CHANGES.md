@@ -29,7 +29,11 @@ Changes in 2.1.1-dev from 2.1.0.2
   Keywords used as identifiers are also flagged. Files are parsed
   with the Abella parser; parse errors are reported as lint errors
   and parsing stops at the first error. The `-r` flag recursively
-  lints all `.thm` and `.thmod` files under directories.
+  lints all `.thm` and `.thmod` files under directories, using the
+  input expansion shared with `abella_doc` and `abella_dep`
+  (sorted, deduplicated, and skipping `_build`, `node_modules`,
+  `build`, `dist`, `css`, and `js` directories and hidden
+  directories).
 
 ### Changes
 

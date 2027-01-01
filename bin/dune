@@ -25,13 +25,20 @@
  (modules abella_doc_manifest)
  (libraries yojson))
 
+(library
+  (name abella_inputs)
+  (wrapped false)
+  (modules abella_inputs)
+  (libraries abella_lib unix))
+
 (executable
  (name abella_doc)
  (public_name abella_doc)
  (package abella)
  (modes byte exe)
  (modules abella_doc abella_doc_dist)
- (libraries abella_lib unix cmdliner abella_doc_manifest))
+ (libraries abella_lib unix cmdliner abella_doc_manifest
+    abella_inputs))
 
 (executable
  (name abella_dep)
@@ -39,7 +46,7 @@
  (package abella)
  (modes byte exe)
  (modules abella_dep)
- (libraries abella_lib unix cmdliner))
+ (libraries abella_lib unix cmdliner abella_inputs))
 
 (executable
  (name abella_bundle)
@@ -123,4 +130,4 @@
  (package abella)
  (modes byte exe)
  (modules abella_lint)
- (libraries abella_lib abella_lint_lib unix cmdliner))
+ (libraries abella_lib abella_lint_lib unix cmdliner abella_inputs))
