@@ -35,6 +35,43 @@ let with_temp ?suffix content f =
   let path = make_temp ?suffix content in
   Fun.protect ~finally:(fun () -> Sys.remove path) (fun () -> f path)
 
+let write_file path content =
+  let oc = open_out path in
+  Fun.protect ~finally:(fun () -> close_out oc) (fun () ->
+      output_string oc content)
+
+let remove_quietly path =
+  try Sys.remove path with Sys_error _ -> ()
+
+(* Standard recursive fixture: a bad .thm at the root, a bad .thmod
+   in [sub], plus a bad .txt in [sub] and a bad .thm in
+   [node_modules], both of which recursive expansion must skip, and
+   a clean .thm at the root. *)
+let with_tree f =
+  let root = Filename.temp_dir "" "abella_lint" in
+  let sub = Filename.concat root "sub" in
+  let ignored = Filename.concat root "node_modules" in
+  Unix.mkdir sub 0o755 ;
+  Unix.mkdir ignored 0o755 ;
+  let bad = "Theorem a : true.\nTheorem b : true.\n" in
+  let a = Filename.concat root "a.thm" in
+  let b = Filename.concat sub "b.thmod" in
+  let c_txt = Filename.concat sub "c.txt" in
+  let d = Filename.concat ignored "d.thm" in
+  let clean = Filename.concat root "clean.thm" in
+  write_file a bad ;
+  write_file b "Module Foo.\nTheorem t : true.\nEnd Foo.\n" ;
+  write_file c_txt bad ;
+  write_file d bad ;
+  write_file clean "Theorem a : true.\n\nTheorem b : true.\n" ;
+  let cleanup () =
+    List.iter remove_quietly [ a; b; c_txt; d; clean ] ;
+    List.iter
+      (fun dir -> try Unix.rmdir dir with Unix.Unix_error _ -> ())
+      [ sub; ignored; root ]
+  in
+  Fun.protect ~finally:cleanup (fun () -> f root a b)
+
 let read_all ic =
   let buf = Buffer.create 256 in
   (try
@@ -182,6 +219,52 @@ let test_keyword_identifier () =
         (Printf.sprintf "%s:1: keyword 'split' used as an identifier\n" path)
         stdout)
 
+let test_recursive () =
+  with_tree (fun root a b ->
+      let code, stdout, _stderr = run_lint [ "-r"; root ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (Printf.sprintf
+           "%s:2: missing blank line before 'Theorem'\n\
+            %s:1: missing blank line after 'Module'\n\
+            %s:2: missing blank line before 'Theorem'\n"
+           a b b)
+        stdout)
+
+let test_recursive_empty_dir () =
+  let dir = Filename.temp_dir "" "abella_lint" in
+  Fun.protect ~finally:(fun () -> Unix.rmdir dir) (fun () ->
+      let code, stdout, _stderr = run_lint [ "-r"; dir ] in
+      check int "exit code" 0 code ;
+      check string "stdout" "" stdout)
+
+let test_recursive_explicit_file () =
+  with_temp ~suffix:".txt"
+    "Theorem a : true.\nTheorem b : true.\n" (fun path ->
+      let code, stdout, _stderr = run_lint [ "-r"; path ] in
+      check int "exit code" 1 code ;
+      check string "stdout"
+        (Printf.sprintf "%s:2: missing blank line before 'Theorem'\n" path)
+        stdout)
+
+let test_recursive_missing_file () =
+  let dir = Filename.temp_dir "" "abella_lint" in
+  let missing = Filename.concat dir "abella_lint_missing_zzz.thm" in
+  Fun.protect ~finally:(fun () -> Unix.rmdir dir) (fun () ->
+      let code, stdout, stderr = run_lint [ "-r"; missing ] in
+      check int "exit code" 2 code ;
+      check string "stdout" "" stdout ;
+      check bool "stderr mentions path" true
+        (contains_sub ~needle:missing stderr))
+
+let test_directory_without_recursive () =
+  with_tree (fun root _a _b ->
+      let code, stdout, stderr = run_lint [ root ] in
+      check int "exit code" 2 code ;
+      check string "stdout" "" stdout ;
+      check bool "stderr mentions path" true
+        (contains_sub ~needle:root stderr))
+
 let () =
   Alcotest.run "abella_lint_cli"
     [
@@ -199,5 +282,14 @@ let () =
           test_case "parse error" `Quick test_parse_error;
           test_case "unclosed comment" `Quick test_unclosed_comment;
           test_case "keyword identifier" `Quick test_keyword_identifier;
+          test_case "recursive directory" `Quick test_recursive;
+          test_case "recursive empty directory" `Quick
+            test_recursive_empty_dir;
+          test_case "recursive explicit file" `Quick
+            test_recursive_explicit_file;
+          test_case "recursive missing file" `Quick
+            test_recursive_missing_file;
+          test_case "directory without -r" `Quick
+            test_directory_without_recursive;
         ] );
     ]

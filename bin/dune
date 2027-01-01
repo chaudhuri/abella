@@ -123,4 +123,4 @@
  (package abella)
  (modes byte exe)
  (modules abella_lint)
- (libraries abella_lint_lib cmdliner))
+ (libraries abella_lib abella_lint_lib unix cmdliner))

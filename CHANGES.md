@@ -28,7 +28,8 @@ Changes in 2.1.1-dev from 2.1.0.2
   and that blank lines follow each Module header and End command.
   Keywords used as identifiers are also flagged. Files are parsed
   with the Abella parser; parse errors are reported as lint errors
-  and parsing stops at the first error.
+  and parsing stops at the first error. The `-r` flag recursively
+  lints all `.thm` and `.thmod` files under directories.
 
 ### Changes
 
